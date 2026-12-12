@@ -14,23 +14,28 @@ interface Props {
   onTermsChecked: (v: boolean) => void;
   localSave: boolean;
   onLocalSave: (v: boolean) => void;
+  /** 按下「產生」但未勾選條款時的提示，顯示在勾選框下方。 */
+  termsError?: string;
 }
 
-export function ConsentPanel({ record, outdatedVersion, termsChecked, onTermsChecked, localSave, onLocalSave }: Props) {
+export function ConsentPanel({ record, outdatedVersion, termsChecked, onTermsChecked, localSave, onLocalSave, termsError }: Props) {
   const accepted = record?.termsVersion === TERMS_VERSION;
   return (
     <section className="consent" aria-labelledby="consent-h">
-      <h2 id="consent-h">產生報告前請先閱讀</h2>
+      <h2 id="consent-h">產生報告前請先閱讀及同意</h2>
       <p className="consent-notice">{DISCLAIMER}</p>
 
       {outdatedVersion && !accepted && (
-        <p className="form-error" role="status">
-          使用條款已由 {outdatedVersion} 更新為 {TERMS_VERSION}，請閱讀新版本後重新接受。
+        <p className="form-notice" role="status">
+          使用條款已更新（{outdatedVersion} → {TERMS_VERSION}），請閱讀新版本後重新勾選同意。
         </p>
       )}
 
       <details className="more terms-full">
-        <summary>閱讀完整使用條款（{TERMS_META.version}・{TERMS_META.status}）</summary>
+        <summary>閱讀完整使用條款</summary>
+        <p className="muted small terms-status">
+          版本 {TERMS_META.version}・{TERMS_META.status}
+        </p>
         {TERMS_SECTIONS.map((s) => (
           <div key={s.id}>
             <h3>{s.title}</h3>
@@ -45,30 +50,44 @@ export function ConsentPanel({ record, outdatedVersion, termsChecked, onTermsChe
       </details>
 
       <fieldset className="consent-choices">
-        <legend>各項同意分開選擇</legend>
+        <legend>請逐項選擇</legend>
         {accepted ? (
           <p className="consent-done">
-            已接受使用條款 {record!.termsVersion}（{new Date(record!.acceptedAt).toLocaleString('zh-TW')}）。這只是你瀏覽器中的紀錄，不構成跨裝置的證明。
+            你已於 {new Date(record!.acceptedAt).toLocaleString('zh-HK', { hour12: false })} 接受使用條款（版本 {record!.termsVersion}）。這個紀錄只保存在你的瀏覽器，換了裝置或瀏覽器需要再勾選一次。
           </p>
         ) : (
-          <label className="check-line">
-            <input id="consent-terms" type="checkbox" checked={termsChecked} onChange={(e) => onTermsChecked(e.target.checked)} />
-            <span>
-              <strong>必要：</strong>我已閱讀並同意使用條款（{TERMS_VERSION}）。
-            </span>
-          </label>
+          <>
+            <label className={`check-line${termsError ? ' is-invalid' : ''}`}>
+              <input
+                id="consent-terms"
+                type="checkbox"
+                checked={termsChecked}
+                onChange={(e) => onTermsChecked(e.target.checked)}
+                aria-invalid={termsError ? true : undefined}
+                aria-describedby={termsError ? 'consent-terms-error' : undefined}
+              />
+              <span>
+                <strong>必要：</strong>我已閱讀並同意使用條款。
+              </span>
+            </label>
+            {termsError && (
+              <span className="field-error" id="consent-terms-error">
+                {termsError}
+              </span>
+            )}
+          </>
         )}
         <label className="check-line">
           <input id="consent-local" type="checkbox" checked={localSave} onChange={(e) => onLocalSave(e.target.checked)} />
           <span>
-            <strong>可選：</strong>在這台裝置保存我的出生資料、反思筆記與條款接受紀錄。不勾選時，關閉頁面後就不保留；之後取消勾選，會立即刪除已保存的資料。
+            <strong>可選：</strong>在這部裝置保存我的出生資料、反思筆記與條款接受紀錄，下次打開不用重新輸入。不勾選的話，關閉頁面後就不保留；之後取消勾選，會立即刪除已保存的資料。
           </span>
         </label>
         <p className="consent-static">
-          <strong>AI 處理：</strong>本版本沒有 AI 功能，不會把你的資料傳送給 AI 或任何第三方，因此不需要、也沒有這項同意。
+          <strong>AI 處理：</strong>本站沒有 AI 功能，不會把你的資料傳送給 AI 或任何第三方，所以不需要這項同意。
         </p>
         <p className="consent-static">
-          <strong>行銷訊息：</strong>本站不收集聯絡方式，也不寄送行銷訊息，因此沒有這項同意。
+          <strong>推廣訊息：</strong>本站不收集聯絡方式，也不會寄送推廣訊息，所以沒有這項同意。
         </p>
       </fieldset>
     </section>

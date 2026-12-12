@@ -3,6 +3,7 @@
 import { AREA_LABEL } from '../data/content/reflection';
 import type { Provenance } from './chart';
 import type { Report } from './report';
+import { formatOffset } from './timezone';
 
 export type ReflectionAnswer = 'agree' | 'disagree' | 'unsure';
 
@@ -31,8 +32,15 @@ export interface ExportOptions {
 }
 
 export const USAGE_NOTE =
-  '使用範圍：可作個人保存、列印與分享；商業轉售或再發布的權限尚未由營運者決定，目前不授予。報告中第三方的名稱、規則資料與授權內容屬於各自的權利人。';
+  '使用範圍：可作個人保存、打印與分享；商業轉售或再發布的權限尚未由營運者決定，目前不授予。報告中第三方的名稱、規則資料與授權內容屬於各自的權利人。';
 export const BIRTH_DATA_WARNING = '這份報告含有出生資料。分享前請確認你願意讓對方看到。';
+
+const pad2 = (n: number) => String(n).padStart(2, '0');
+
+/** 產生時間以裝置的當地時間顯示，並註明時差，避免一般讀者看到 ISO／UTC 格式。 */
+export function formatGeneratedAt(d: Date): string {
+  return `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())} ${pad2(d.getHours())}:${pad2(d.getMinutes())}（裝置時間 ${formatOffset(-d.getTimezoneOffset())}）`;
+}
 
 function esc(s: string): string {
   return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
@@ -87,7 +95,7 @@ export function reportBlocks(report: Report, opts: ExportOptions): Block[] {
 }
 
 export function reportToText(report: Report, opts: ExportOptions): string {
-  const head = [opts.title?.trim() || '人類圖個人報告', `產生時間：${opts.generatedAt.toISOString()}`];
+  const head = [opts.title?.trim() || '人類圖個人報告', `產生時間：${formatGeneratedAt(opts.generatedAt)}`];
   return [...head, '', ...reportBlocks(report, opts).flatMap((b) => [`■ ${b.heading}`, ...b.lines, ''])].join('\n');
 }
 
@@ -97,12 +105,12 @@ export function reportToHtml(report: Report, opts: ExportOptions): string {
     .map((b) => `<section><h2>${esc(b.heading)}</h2>${b.lines.map((l) => `<p>${esc(l).replace(/\n/g, '<br>')}</p>`).join('')}</section>`)
     .join('\n');
   return `<!doctype html>
-<html lang="zh-Hant-TW"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<html lang="zh-Hant-HK"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>${title}</title>
 <style>body{font-family:'Noto Sans TC','PingFang TC','Microsoft JhengHei',sans-serif;line-height:1.8;max-width:46rem;margin:2rem auto;padding:0 1rem;color:#1f1d1a;background:#fff}h1{font-size:1.6rem}h2{font-size:1.15rem;margin-top:2rem;border-bottom:1px solid #ccc}section:first-of-type{border:2px solid #c8773b;padding:0 1rem;border-radius:8px}.cover{margin:1rem 0}.cover svg{width:100%;height:auto}</style>
 </head><body>
 <h1>${title}</h1>
-<p>產生時間：${esc(opts.generatedAt.toISOString())}</p>
+<p>產生時間：${esc(formatGeneratedAt(opts.generatedAt))}</p>
 ${opts.coverSvg ? `<figure class="cover">${opts.coverSvg}</figure>` : ''}
 ${body}
 </body></html>

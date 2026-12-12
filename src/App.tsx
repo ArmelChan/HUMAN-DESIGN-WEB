@@ -1,4 +1,4 @@
-import { Component, Suspense, lazy, useEffect, type ReactNode } from 'react';
+import { Component, Suspense, lazy, useEffect, useRef, type ReactNode } from 'react';
 import { useRoute, type Route } from './lib/router';
 import { HomePage } from './pages/Home';
 import { IntroPage } from './pages/Intro';
@@ -29,7 +29,7 @@ class LoadBoundary extends Component<{ children: ReactNode }, { failed: boolean 
       return (
         <div className="page">
           <div className="empty" role="alert">
-            <p>計算模組載入失敗，可能是網路中斷。請重新整理頁面再試一次。</p>
+            <p>計算模組載入失敗，可能是網絡中斷。請重新整理頁面再試一次。</p>
           </div>
         </div>
       );
@@ -118,6 +118,17 @@ export function App() {
   const { title, node } = renderPage(route);
   const section = route.path[0] ?? '';
   const pageKey = route.path.join('/');
+  const navRef = useRef<HTMLElement>(null);
+
+  // 手機的導覽列可左右滑動；換頁時把目前頁面的項目捲到可見位置（只捲導覽列本身，不移動頁面）。
+  useEffect(() => {
+    const nav = navRef.current;
+    const link = nav?.querySelector<HTMLElement>('a[aria-current="page"]');
+    if (!nav || !link || nav.scrollWidth <= nav.clientWidth) return;
+    const nr = nav.getBoundingClientRect();
+    const lr = link.getBoundingClientRect();
+    nav.scrollLeft += lr.left - nr.left - (nr.width - lr.width) / 2;
+  }, [section]);
 
   useEffect(() => {
     document.title = section ? `${title}｜人類圖圖解` : '人類圖圖解｜以圖像認識人類圖';
@@ -148,7 +159,7 @@ export function App() {
           </svg>
           人類圖圖解
         </a>
-        <nav aria-label="主要導覽">
+        <nav aria-label="主要導覽" ref={navRef}>
           <ul className="nav">
             {NAV.map((n) => (
               <li key={n.href}>
@@ -166,8 +177,8 @@ export function App() {
       <footer className="site-footer">
         <p>{DISCLAIMER}</p>
         <nav aria-label="條款與政策" className="footer-links">
-          <a href="#/terms">使用條款（草稿）</a>
-          <a href="#/privacy">隱私聲明（草稿）</a>
+          <a href="#/terms">使用條款</a>
+          <a href="#/privacy">隱私聲明</a>
           <a href="#/copyright">版權與使用指引</a>
           <a href="#/sources">來源與第三方授權</a>
           <a href="#/verification">計算驗證</a>

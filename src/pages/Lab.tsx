@@ -145,7 +145,7 @@ export function LabPage({ route }: { route: Route }) {
 
       <section className="section" aria-labelledby="checklist-h">
         <h2 id="checklist-h">用清單切換閘門</h2>
-        <p className="muted">與點選圖上數字的效果相同，適合鍵盤操作或在小螢幕上精確選擇。</p>
+        <p className="muted">與點按圖上數字的效果相同，適合鍵盤操作或在手機上精確選擇。</p>
         <div className="gate-checklist">
           {CENTER_ORDER.map((id) => (
             <fieldset key={id}>

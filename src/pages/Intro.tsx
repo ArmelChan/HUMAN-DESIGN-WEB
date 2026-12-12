@@ -100,7 +100,7 @@ export function IntroPage() {
 
       <section className="section" aria-labelledby="flow-h">
         <h2 id="flow-h">推導順序</h2>
-        <p className="muted">每一層都由上一層決定。點選方塊可以前往對應頁面。</p>
+        <p className="muted">每一層都由上一層決定。點按方塊可以前往對應頁面。</p>
         <ol className="flow">
           {FLOW.map((row, i) => (
             <li key={i} className={`flow-row cols-${row.length}`}>

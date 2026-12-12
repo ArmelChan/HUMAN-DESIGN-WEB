@@ -33,6 +33,11 @@ export const COVER_NOTICE_LINES = ['依人類圖體系規則計算・非醫療�
 export const COVER_NOTICE = COVER_NOTICE_LINES.join('・');
 const UNKNOWN = '無法確定';
 
+/** 封面的產生日期用裝置當地日期；香港清晨時段以 UTC 計會顯示成前一天。 */
+function localDate(d: Date): string {
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+
 export function coverFromChart(chart: Chart, opts: { title?: string; birthLine: string; modeLabel: string; generatedAt: Date }): CoverModel {
   const d = chart.derivation;
   const centerStates = {} as Record<CenterId, StaticCenterState>;
@@ -50,7 +55,7 @@ export function coverFromChart(chart: Chart, opts: { title?: string; birthLine: 
     ],
     centerStates,
     gateSources: chart.gateSources,
-    generatedAt: opts.generatedAt.toISOString().slice(0, 10),
+    generatedAt: localDate(opts.generatedAt),
     versions: `${REPORT_VERSION}・${MANDALA_RULES.version}`,
   };
 }
@@ -72,7 +77,7 @@ export function coverFromDay(day: DayRangeResult, opts: { title?: string; birthL
     ],
     centerStates,
     gateSources: day.stableGates,
-    generatedAt: opts.generatedAt.toISOString().slice(0, 10),
+    generatedAt: localDate(opts.generatedAt),
     versions: `${REPORT_VERSION}・${MANDALA_RULES.version}`,
   };
 }

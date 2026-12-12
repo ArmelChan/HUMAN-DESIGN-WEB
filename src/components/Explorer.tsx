@@ -30,6 +30,29 @@ function selectionText(sel: Selection): string {
   return `閘門 ${sel.n}（${getGate(sel.n)!.iChing}）`;
 }
 
+const NARROW = '(max-width: 860px)';
+
+/**
+ * 手機版的說明抽屜貼在畫面底部，會蓋住圖的下半部。選取後若選中的部位被抽屜遮住或在畫面外，
+ * 把頁面捲到它位於抽屜上方可見區域的中間；放大檢視時也把它水平捲到容器中央。
+ */
+function revealSelected(root: HTMLElement) {
+  if (typeof window.matchMedia !== 'function' || !window.matchMedia(NARROW).matches) return;
+  const el = root.querySelector<SVGGraphicsElement>('.bodygraph .is-selected');
+  const panel = root.querySelector<HTMLElement>('.explorer-panel');
+  if (!el || !panel) return;
+  const scroller = root.querySelector<HTMLElement>('.graph-scroll.is-zoomed');
+  if (scroller) {
+    const box = scroller.getBoundingClientRect();
+    const r = el.getBoundingClientRect();
+    scroller.scrollLeft += r.left + r.width / 2 - (box.left + box.width / 2);
+  }
+  const r = el.getBoundingClientRect();
+  const sheetTop = Math.min(panel.getBoundingClientRect().top, window.innerHeight);
+  const mid = r.top + r.height / 2;
+  if (mid > sheetTop - 24 || mid < 24) window.scrollBy({ top: mid - sheetTop / 2 });
+}
+
 export function Explorer({
   selection,
   onSelect,
@@ -44,9 +67,12 @@ export function Explorer({
   aside,
 }: Props) {
   const panelRef = useRef<HTMLDivElement>(null);
+  const rootRef = useRef<HTMLDivElement>(null);
   const first = useRef(true);
   // 手機版的說明面板是貼在畫面底部的抽屜，可收合以看清整張圖。
   const [sheetOpen, setSheetOpen] = useState(selection !== null);
+  // 手機上整張圖只有約 280px 寬，閘門數字很小；放大後可左右拖動查看。
+  const [zoomed, setZoomed] = useState(false);
 
   // 切換選取時讓說明面板回到頂端；手機上面板在圖下方，不自動捲動，避免失去圖像參照。
   useEffect(() => {
@@ -56,17 +82,43 @@ export function Explorer({
     }
     panelRef.current?.scrollTo({ top: 0 });
     setSheetOpen(true);
+    if (!selection) return;
+    // 等抽屜展開、版面更新後再量位置
+    let raf2 = 0;
+    const raf1 = requestAnimationFrame(() => {
+      raf2 = requestAnimationFrame(() => rootRef.current && revealSelected(rootRef.current));
+    });
+    return () => {
+      cancelAnimationFrame(raf1);
+      cancelAnimationFrame(raf2);
+    };
   }, [selection]);
 
+  // 放大或縮回後，選中的部位位置會改變，重新把它帶到可見範圍。
+  const zoomFirst = useRef(true);
+  useEffect(() => {
+    if (zoomFirst.current) {
+      zoomFirst.current = false;
+      return;
+    }
+    if (!selection) return;
+    const raf = requestAnimationFrame(() => rootRef.current && revealSelected(rootRef.current));
+    return () => cancelAnimationFrame(raf);
+  }, [zoomed]);
+
   return (
-    <div className="explorer">
+    <div className="explorer" ref={rootRef}>
       <div className="explorer-graph">
         <div className="graph-head">
           <span className="mode-label">{modeLabel}</span>
           <span className="current" role="status" aria-live="polite">
             已選取：<strong>{selectionText(selection)}</strong>
           </span>
+          <button type="button" className="btn btn-quiet zoom-toggle" aria-pressed={zoomed} onClick={() => setZoomed((z) => !z)}>
+            {zoomed ? '縮回整張圖' : '放大圖像'}
+          </button>
         </div>
+        <div className={`graph-scroll${zoomed ? ' is-zoomed' : ''}`} tabIndex={zoomed ? 0 : undefined} role={zoomed ? 'region' : undefined} aria-label={zoomed ? '放大的圖像，可左右拖動' : undefined}>
         <BodyGraph
           selection={selection}
           onSelect={onSelect}
@@ -77,6 +129,8 @@ export function Explorer({
           title={graphTitle}
           description={graphDescription}
         />
+        </div>
+        {zoomed && <p className="muted small zoom-hint">已放大：左右拖動可查看整張圖，點按數字可查看閘門說明。</p>}
         <Legend lab={Boolean(centerStates)} chart={Boolean(gateSources)} />
       </div>
       <div className={`explorer-panel${sheetOpen ? '' : ' is-collapsed'}`} ref={panelRef} aria-label="說明面板" role="region">

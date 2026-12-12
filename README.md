@@ -68,6 +68,8 @@ npm run build      # 輸出至 dist/（相對路徑，可放任何靜態主機�
 
 ## 個人報告、反思與同意（report-1.0.0）
 
+- 表單預設時區為香港（`Asia/Hong_Kong`），常用時區以香港、澳門、台灣居首。按「產生」時一次列出所有未填或格式不正確的欄位，欄位旁顯示說明，焦點移到第一個需要修正的欄位。
+- 複製純文字（`src/lib/clipboard.ts`）：先用 Clipboard API，被內嵌環境封鎖時改用舊式複製；兩者都失敗時在頁面列出報告全文並全選，讓使用者手動複製。
 - 時間準確度分三種：精確、約略（±15–120 分鐘）、只知道日期。只知道日期時，計算當地全天每 30 分鐘的結果，只採用全天不變的部分，不以中午或任何單一時刻代表出生時間（`src/lib/dayRange.ts`）。
 - 輸入時即時顯示 UTC 換算預覽，含夏令時間的重複與不存在時刻提示。
 - 報告七段（`src/lib/report.ts`）：計算結果、體系解釋、自我觀察與反思、一般健康與心理教育（不依圖表個人化，轉述 WHO）、象徵性人生方向、限制、來源與版權。報告產生器不接受姓名、性別、職業；反思回應不會改變報告。
@@ -94,6 +96,7 @@ npm run build && npx vite preview --port 4173 --strictPort &
 NODE_PATH=$(npm root -g) node e2e/site.e2e.cjs
 NODE_PATH=$(npm root -g) node e2e/figures.e2e.cjs   # 圖解：資料一致、破圖、深色模式、手機寬度
 NODE_PATH=$(npm root -g) node e2e/downloads.e2e.cjs # 下載：模擬 claude.ai 檢視器的各種回應
+NODE_PATH=$(npm root -g) node e2e/journey.e2e.cjs   # 第一次使用者路徑：首屏、表單錯誤、結果頁、複製後備、手機圖解（1280×800 與 390×844）
 ```
 
 單一檔案版也可以用同樣的測試：把 `dist-artifact/human-design.html` 包上平台會加的外框（doctype、`<meta charset>`、`<meta name=viewport>`）後以 UTF-8 提供，

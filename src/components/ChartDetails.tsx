@@ -116,7 +116,7 @@ export function ProvenanceView({ chart }: { chart: Chart }) {
   return (
     <section className="section" aria-labelledby="prov-h">
       <h3 id="prov-h">計算紀錄</h3>
-      <p className="muted">每張圖都保留下列資訊，方便日後重現或與其他軟體比對。這些值由程式在計算時記錄，不是事後補寫。</p>
+      <p className="muted">每張圖都保留下列資訊，方便日後重現或與其他軟件比對。這些值由程式在計算時記錄，不是事後補寫。</p>
       <dl className="facts">
         <div>
           <dt>輸入</dt>
@@ -152,7 +152,7 @@ export function ProvenanceView({ chart }: { chart: Chart }) {
         </div>
         <div>
           <dt>外部驗證</dt>
-          <dd>{p.externalValidation}（尚未與其他排圖軟體直接比對）</dd>
+          <dd>{p.externalValidation}（尚未與其他排圖軟件直接比對）</dd>
         </div>
       </dl>
       <details className="more">

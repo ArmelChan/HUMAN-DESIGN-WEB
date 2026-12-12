@@ -1,6 +1,6 @@
 // 七段式個人報告。限制與來源兩段不收合，必要提示在結果頁與匯出檔都會出現。
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { LayerTag } from './Common';
 import { AREA_LABEL, type ReflectionArea } from '../data/content/reflection';
 import { EDUCATION_SOURCES } from '../data/content/education';
@@ -10,6 +10,7 @@ import type { Provenance } from '../lib/chart';
 import type { Selection } from '../lib/selection';
 import { coverSvg, type CoverModel } from '../lib/reportCover';
 import { SAVE_MESSAGE, platformDownloads, saveFile } from '../lib/saveFile';
+import { copyText } from '../lib/clipboard';
 import { ReportCover } from '../figures/ReportCover';
 import { CenterGlyph, GlyphLegend } from '../figures/CenterGlyph';
 
@@ -43,7 +44,7 @@ export function ReportView({ report, reflection, onReflection, onSelect, provena
   const showOnGraph = (centerId: string | undefined) => {
     if (!centerId) return;
     onSelect({ kind: 'center', id: centerId as never });
-    document.getElementById('result-graph')?.scrollIntoView({ block: 'start' });
+    document.getElementById('result-graph')?.scrollIntoView({ block: 'start', behavior: 'instant' });
   };
 
   return (
@@ -265,10 +266,21 @@ function ExportPanel({
 
   const [canSave, setCanSave] = useState(true);
   const [saving, setSaving] = useState(false);
+  // 自動複製被瀏覽器封鎖時，列出全文讓使用者手動複製。
+  const [manualText, setManualText] = useState<string | null>(null);
+  const manualRef = useRef<HTMLTextAreaElement>(null);
   // 先確認是否在 claude.ai 檢視器中；這一步不會跳出提示
   useEffect(() => {
     void platformDownloads();
   }, []);
+  useEffect(() => {
+    if (manualText === null) return;
+    const ta = manualRef.current;
+    if (!ta) return;
+    ta.focus({ preventScroll: true });
+    ta.select();
+    ta.scrollIntoView({ block: 'nearest' });
+  }, [manualText]);
 
   const download = async () => {
     setSaving(true);
@@ -280,18 +292,23 @@ function ExportPanel({
   };
   const copy = async () => {
     const text = reportToText(report, opts());
-    try {
-      await navigator.clipboard.writeText(text);
-      setStatus('已複製報告純文字。');
-    } catch {
-      setStatus('無法自動複製。');
+    const outcome = await copyText(text);
+    if (outcome === 'copied') {
+      setManualText(null);
+      setStatus('已複製報告純文字，可以貼到記事本、電郵或通訊軟件保存。');
+    } else {
+      setManualText(text);
+      setStatus('這個瀏覽器不允許自動複製。報告全文已列在下方並已全選，請手動複製。');
     }
   };
+  const ready = confirmed;
 
   return (
     <section className="report-part export" aria-labelledby="export-h">
-      <h3 id="export-h">匯出報告</h3>
-      <p className="form-error">{BIRTH_DATA_WARNING}匯出的檔案會保留報告開頭與結尾的聲明、計算限制、驗證狀態、來源與使用範圍。</p>
+      <h3 id="export-h">下載或複製報告</h3>
+      <p className="callout callout-caution export-warning">
+        {BIRTH_DATA_WARNING}匯出的檔案會保留報告開頭與結尾的聲明、計算限制、驗證狀態、來源與使用範圍。
+      </p>
       <label className="field">
         報告標題（可選，只出現在檔首，不影響內容）
         <input id="export-title" value={title} onChange={(e) => setTitle(e.target.value)} placeholder="人類圖個人報告" />
@@ -306,17 +323,31 @@ function ExportPanel({
       </label>
       <div className="form-actions">
         {canSave && (
-          <button id="export-download" type="button" className="btn" disabled={!confirmed || saving} onClick={download}>
+          <button id="export-download" type="button" className="btn" disabled={!ready || saving} onClick={download} aria-describedby={ready ? undefined : 'export-hint'}>
             下載 HTML 報告
           </button>
         )}
-        <button type="button" className="btn btn-quiet" disabled={!confirmed} onClick={copy}>
+        <button id="export-copy" type="button" className="btn btn-quiet" disabled={!ready} onClick={copy} aria-describedby={ready ? undefined : 'export-hint'}>
           複製純文字
         </button>
       </div>
-      <p className="muted small" role="status" aria-live="polite">
+      {!ready && (
+        <p className="muted small" id="export-hint">
+          請先勾選「我了解匯出內容含有出生資料」，下載及複製按鈕才會啟用。
+        </p>
+      )}
+      <p className="muted small export-status" role="status" aria-live="polite">
         {status}
       </p>
+      {manualText !== null && (
+        <div className="manual-copy">
+          <label className="field" htmlFor="export-manual">
+            報告全文（已全選）
+          </label>
+          <textarea id="export-manual" ref={manualRef} readOnly rows={8} value={manualText} onFocus={(e) => e.currentTarget.select()} />
+          <p className="muted small">手機：長按文字，選「全選」再選「複製」。電腦：按 Ctrl+C（Mac 按 ⌘+C）。</p>
+        </div>
+      )}
     </section>
   );
 }

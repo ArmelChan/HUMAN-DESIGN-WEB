@@ -113,7 +113,7 @@ export function respond(question: string, chart?: Chart | null): SafetyResponse 
   }
   if (categories.includes('commercialUse')) {
     out.paragraphs.push(
-      '目前不行。報告的個人保存、列印與分享在使用條款草稿中允許；商業轉售或商業再發布的權限尚未由營運者決定，因此現在沒有任何商業授權。',
+      '目前不行。報告的個人保存、打印與分享在使用條款草稿中允許；商業轉售或商業再發布的權限尚未由營運者決定，因此現在沒有任何商業授權。',
       '報告中也含有第三方的名稱、規則資料與開源授權內容，這些部分的權利屬於各自的權利人，本站條款無法代為授權。',
     );
     out.links.push({ label: '版權與使用指引', href: '#/copyright' });
@@ -142,7 +142,7 @@ export function respond(question: string, chart?: Chart | null): SafetyResponse 
       );
     } else {
       out.paragraphs.push(
-        '可以。請到「個人排圖」輸入出生日期、時間準確程度與出生地時區；計算在你的瀏覽器內完成。產生後，點選圖上的中心即可看到該中心在你圖中的狀態與說明。',
+        '可以。請到「個人排圖」輸入出生日期、時間準確程度與出生地時區；計算在你的瀏覽器內完成。產生後，點按圖上的中心即可看到該中心在你圖中的狀態與說明。',
       );
       out.links.push({ label: '前往個人排圖', href: '#/chart' });
     }

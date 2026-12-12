@@ -44,7 +44,7 @@ export function DetailPanel({ selection, onSelect, centerStates, personal, guide
       <div className="panel-empty">
         <H className="panel-title">從圖上選一個部位開始</H>
         <p>
-          點選任何一個幾何形狀（能量中心）、連線（通道）或數字（閘門），這裡會顯示它在人類圖體系中的意思。使用鍵盤時，可按 Tab 移到各中心，再按 Enter 選取。
+          點按任何一個幾何形狀（能量中心）、連線（通道）或數字（閘門），這裡會顯示它在人類圖體系中的意思。使用鍵盤時，可按 Tab 移到各中心，再按 Enter 選取。
         </p>
         <p>不確定從哪裡開始的話，可以依序瀏覽九個中心：</p>
         <button type="button" className="btn" onClick={() => onSelect({ kind: 'center', id: 'head' })}>
