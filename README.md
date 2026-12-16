@@ -19,6 +19,11 @@ npm run build      # 輸出至 dist/（相對路徑，可放任何靜態主機�
 
 路由使用 hash（`#/centers/sacral`、`#/channels/20-34`、`#/lab?g=20,34`），靜態主機不需要伺服器端設定，每個條目與實驗狀態都有可分享的網址。
 
+### 部署到 Vercel
+
+`vercel.json` 已設定 Vite 建置（`npm ci`、`npm run build`、輸出 `dist/`），並為 `/assets/` 加上長期快取及 `nosniff` 標頭。
+網站只有靜態檔案，不需要伺服器函式或環境變數。正式網域預設公開；預覽部署是否要求登入，視乎 Vercel 專案的 Deployment Protection 設定。
+
 ## 目錄
 
 | 路徑 | 內容 |

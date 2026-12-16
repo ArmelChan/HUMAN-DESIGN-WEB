@@ -55,6 +55,7 @@ async function generate(page, { tap = false } = {}) {
     // 1. 首次進入：一眼看懂用途、步驟與私隱
     await p.goto(BASE + '#/');
     await p.waitForSelector('.hero');
+    check(`${tag} 首次載入：不自動移動焦點（內嵌檢視器不容許未經點按的焦點移動）`, await p.evaluate(() => document.activeElement === document.body));
     check(`${tag} 首屏：標題與用途說明在第一屏`, (await inFirstScreen(p, '.hero h1')) && (await inFirstScreen(p, '.hero-text > p')));
     check(`${tag} 首屏：三個步驟在第一屏`, (await p.locator('.hero-steps li').count()) === 3 && (await inFirstScreen(p, '.hero-steps')));
     check(`${tag} 首屏：「開始排圖」按鈕在第一屏`, await inFirstScreen(p, '.hero-links .btn-primary'));
@@ -66,6 +67,7 @@ async function generate(page, { tap = false } = {}) {
     // 2. 輸入出生資料
     await p.locator('.hero-links .btn-primary').click();
     await p.waitForSelector('#birth-date');
+    check(`${tag} 換頁：焦點移到主內容`, await p.evaluate(() => document.activeElement && document.activeElement.id === 'main'));
     check(`${tag} 排圖頁：出生資料表單在第一屏開始`, await p.evaluate(() => document.querySelector('#chart-form').getBoundingClientRect().top < innerHeight * 0.75));
     check(`${tag} 排圖頁：預設時區為香港`, (await p.inputValue('#birth-zone')) === 'Asia/Hong_Kong');
     check(`${tag} 排圖頁：常用時區第一項為香港`, (await p.locator('#birth-zone optgroup').first().locator('option').first().getAttribute('value')) === 'Asia/Hong_Kong');

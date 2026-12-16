@@ -135,13 +135,18 @@ export function App() {
   }, [title, section]);
 
   // 換頁時回到頂端並把焦點移到主內容；同頁內更新選取（只改查詢參數）時不動。
+  // 第一次載入不移焦點：瀏覽器本來就由頁首開始，而內嵌的檢視器（例如 claude.ai）不容許未經點按就移動焦點。
+  const lastPage = useRef<string | null>(null);
   useEffect(() => {
+    const previous = lastPage.current;
+    lastPage.current = pageKey;
+    if (previous === pageKey) return; // 開發模式的 StrictMode 會把同一頁的 effect 多跑一次
     if (route.anchor) {
       document.getElementById(route.anchor)?.scrollIntoView();
       return;
     }
     window.scrollTo(0, 0);
-    document.getElementById('main')?.focus({ preventScroll: true });
+    if (previous !== null) document.getElementById('main')?.focus({ preventScroll: true });
   }, [pageKey]);
 
   return (
