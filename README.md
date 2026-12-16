@@ -2,7 +2,7 @@
 
 線上版本：https://claude.ai/artifact/GuYMvFZNZoCnqiKpb2CkDY
 
-（單一檔案版，由 `npm run build:artifact` 產生）
+（單一檔案版，由 `npm run build:artifact` 產生；發布的檔案是 `dist-artifact/index.html`）
 
 以互動 BodyGraph 為主要工具，介紹人類圖（Human Design）的能量中心、通道、閘門、類型、策略、內在權威與人生角色。
 個人排圖在瀏覽器內計算（見下方「個人排圖」）；本站不提供醫療、心理或命運方面的判斷。
@@ -99,8 +99,9 @@ NODE_PATH=$(npm root -g) node e2e/downloads.e2e.cjs # 下載：模擬 claude.ai 
 NODE_PATH=$(npm root -g) node e2e/journey.e2e.cjs   # 第一次使用者路徑：首屏、表單錯誤、結果頁、複製後備、手機圖解（1280×800 與 390×844）
 ```
 
-單一檔案版也可以用同樣的測試：把 `dist-artifact/human-design.html` 包上平台會加的外框（doctype、`<meta charset>`、`<meta name=viewport>`）後以 UTF-8 提供，
-再把 `BASE` 環境變數設為該網址。直接開啟未包外框的檔案時沒有 viewport 設定，手機寬度的檢查會失敗，這不代表線上版有問題。
+`npm run build:artifact` 輸出兩個檔案：`dist-artifact/index.html` 是發布到 claude.ai 的完整文件（外框與線上第 5 版由平台加上的外框相同：doctype、`<meta charset>`、`<meta name=viewport>` 與安全區域樣式，另加 `lang` 與 `claude:search` 說明）；
+`dist-artifact/human-design.html` 是不含外框的片段。單一檔案版也可以用同樣的測試：以 UTF-8 提供 `dist-artifact/index.html`，再把 `BASE` 環境變數設為該網址。
+直接開啟片段檔時沒有 viewport 設定，手機寬度的檢查會失敗，這不代表線上版有問題。
 
 需要全域安裝的 Playwright（本專案未列為相依套件）。
 
