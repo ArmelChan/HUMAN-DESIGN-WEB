@@ -30,7 +30,7 @@ export function UncertaintyTimeline({ samples, markerIndex, caption }: { samples
 
   return (
     <figure className="timeline-wrap" data-figure="uncertainty-timeline">
-      <div className="timeline-scroll" tabIndex={0} role="region" aria-label="時間軸（窄螢幕可左右捲動）">
+      <div className="timeline-scroll" tabIndex={0} role="region" aria-label="時間軸（窄屏幕可左右捲動）">
         <svg
           viewBox={`0 0 ${width} ${height}`}
           width={width}

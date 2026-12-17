@@ -96,23 +96,31 @@ export function formatOffset(min: number): string {
 }
 
 export const COMMON_ZONES: { tz: string; label: string }[] = [
-  { tz: 'Asia/Taipei', label: '台灣' },
   { tz: 'Asia/Hong_Kong', label: '香港' },
   { tz: 'Asia/Macau', label: '澳門' },
-  { tz: 'Asia/Shanghai', label: '中國大陸' },
+  { tz: 'Asia/Taipei', label: '台灣' },
+  { tz: 'Asia/Shanghai', label: '中國內地' },
   { tz: 'Asia/Singapore', label: '新加坡' },
   { tz: 'Asia/Kuala_Lumpur', label: '馬來西亞' },
+  { tz: 'Asia/Manila', label: '菲律賓' },
+  { tz: 'Asia/Bangkok', label: '泰國' },
   { tz: 'Asia/Tokyo', label: '日本' },
   { tz: 'Asia/Seoul', label: '韓國' },
-  { tz: 'Asia/Bangkok', label: '泰國' },
-  { tz: 'Australia/Sydney', label: '澳洲（雪梨、墨爾本）' },
-  { tz: 'Pacific/Auckland', label: '紐西蘭' },
+  { tz: 'Australia/Sydney', label: '澳洲（悉尼、墨爾本）' },
+  { tz: 'Australia/Perth', label: '澳洲（珀斯）' },
+  { tz: 'Pacific/Auckland', label: '新西蘭' },
   { tz: 'Europe/London', label: '英國' },
   { tz: 'Europe/Paris', label: '法國、德國等中歐時區' },
   { tz: 'America/New_York', label: '美國東岸、加拿大多倫多' },
   { tz: 'America/Chicago', label: '美國中部' },
   { tz: 'America/Los_Angeles', label: '美國西岸、加拿大溫哥華' },
 ];
+
+/** 時區的顯示名稱：常用時區顯示「地區（IANA 名稱）」，其他時區只顯示 IANA 名稱。 */
+export function zoneLabel(tz: string): string {
+  const z = COMMON_ZONES.find((x) => x.tz === tz);
+  return z ? `${z.label}（${tz}）` : tz;
+}
 
 export function allTimeZones(): string[] {
   const intl = Intl as unknown as { supportedValuesOf?: (k: string) => string[] };

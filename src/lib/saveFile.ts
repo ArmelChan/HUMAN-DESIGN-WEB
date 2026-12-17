@@ -53,13 +53,13 @@ export function outcomeFromError(e: unknown): SaveOutcome {
 }
 
 export const SAVE_MESSAGE: Record<SaveOutcome, string> = {
-  saved: '已交給瀏覽器存檔。',
-  browser: '已產生 HTML 檔。若瀏覽器沒有開始下載（部分內嵌環境會阻擋），請改用「複製純文字」。',
-  declined: '已取消下載，沒有存檔。',
+  saved: '已交給瀏覽器存檔，請到下載資料夾查看 human-design-report.html。',
+  browser: '已開始下載 human-design-report.html。如果沒有看到下載提示（部分內嵌網頁會阻擋），請改用「複製純文字」。',
+  declined: '已取消下載，沒有存檔。需要時可以再按一次「下載 HTML 報告」。',
   busy: '已有一個下載確認視窗開著，請先處理它，稍後再試。',
   'format-blocked': '這個環境目前不允許下載 HTML 檔，請改用「複製純文字」。',
   unavailable: '這個檢視環境無法下載檔案，請改用「複製純文字」。',
-  failed: '下載沒有完成，請改用「複製純文字」。',
+  failed: '下載沒有完成，請再試一次，或改用「複製純文字」。',
 };
 
 /** 一般瀏覽器的下載方式。 */

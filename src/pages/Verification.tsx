@@ -84,7 +84,7 @@ export function VerificationPage() {
     const text = JSON.stringify(payload, null, 1);
     try {
       await navigator.clipboard.writeText(text);
-      setCopied('已複製 30 組測例的輸入資料（不含任何使用者資料）。');
+      setCopied('已複製 30 組測例的輸入資料（不含任何用戶資料）。');
     } catch {
       setCopied('無法自動複製，請從下方表格手動抄錄。');
     }
@@ -148,14 +148,14 @@ export function VerificationPage() {
         <h2 id="matrix-h">驗證矩陣</h2>
         <div className="table-wrap">
           <table className="compare">
-            <caption>「本站目前做到的」只列已執行並通過的檢查；跨軟體比對一欄如實標示狀態</caption>
+            <caption>「本站目前做到的」只列已執行並通過的檢查；跨軟件比對一欄如實標示狀態</caption>
             <thead>
               <tr>
                 <th scope="col">層級</th>
                 <th scope="col">比較欄位</th>
                 <th scope="col">差異時先檢查</th>
                 <th scope="col">本站目前做到的</th>
-                <th scope="col">跨軟體比對</th>
+                <th scope="col">跨軟件比對</th>
               </tr>
             </thead>
             <tbody>
@@ -211,7 +211,7 @@ export function VerificationPage() {
       <section className="section" aria-labelledby="ref-h">
         <h2 id="ref-h">第三方轉錄參照圖：{totalMatch}/130 個啟動點一致</h2>
         <p>
-          資料取自 <a href={REFERENCE_SOURCE.url} target="_blank" rel="noopener noreferrer">{REFERENCE_SOURCE.label}</a>（{REFERENCE_SOURCE.license}）。轉錄者表示數值抄錄自「某個以 Swiss Ephemeris 為基礎的線上排圖器」的截圖，但沒有公開排圖器名稱，本站也無法取得原始截圖。因此這是二手參照：它能抓出明顯錯誤，但不等同於直接與其他軟體比對。以下結果在你的瀏覽器中即時計算。
+          資料取自 <a href={REFERENCE_SOURCE.url} target="_blank" rel="noopener noreferrer">{REFERENCE_SOURCE.label}</a>（{REFERENCE_SOURCE.license}）。轉錄者表示數值抄錄自「某個以 Swiss Ephemeris 為基礎的線上排圖器」的截圖，但沒有公開排圖器名稱，本站也無法取得原始截圖。因此這是二手參照：它能抓出明顯錯誤，但不等同於直接與其他軟件比對。以下結果在你的瀏覽器中即時計算。
         </p>
         <div className="table-wrap">
           <table className="compare">
@@ -251,7 +251,7 @@ export function VerificationPage() {
       <section className="section" aria-labelledby="cases-h">
         <h2 id="cases-h">30 組合成測例：{passCount}/30 符合預期</h2>
         <p>
-          「預期」只採用不靠本站引擎就能得知的事實（例如香港 1980 年後不實施夏令時間），或依本站規則表推導的結果，各列標示依據。本站引擎的完整輸出另存為內部快照，只用於回歸比對；所有測例的跨軟體結果都還是空白。
+          「預期」只採用不靠本站引擎就能得知的事實（例如香港 1980 年後不實施夏令時間），或依本站規則表推導的結果，各列標示依據。本站引擎的完整輸出另存為內部快照，只用於回歸比對；所有測例的跨軟件結果都還是空白。
         </p>
         <p>
           <button type="button" className="btn btn-quiet" onClick={copyCases}>
@@ -413,7 +413,7 @@ export function VerificationPage() {
       <section className="section" aria-labelledby="lic-h">
         <h2 id="lic-h">星曆授權</h2>
         <p>
-          Swiss Ephemeris 採雙重授權（AGPL 或付費的 Professional License），開發者必須在散布軟體或啟用公開服務之前選定其一。本站沒有更換引擎，沿用既有的 Astronomy Engine（MIT）；MIT 授權要求在散布的軟體中保留版權與授權聲明，全文列在<a href="#/sources">來源頁</a>的「第三方元件授權」。程式能在瀏覽器執行，不代表沒有授權問題；本站的判斷依據是各套件實際的授權條款。
+          Swiss Ephemeris 採雙重授權（AGPL 或付費的 Professional License），開發者必須在散布軟件或啟用公開服務之前選定其一。本站沒有更換引擎，沿用既有的 Astronomy Engine（MIT）；MIT 授權要求在散布的軟件中保留版權與授權聲明，全文列在<a href="#/sources">來源頁</a>的「第三方元件授權」。程式能在瀏覽器執行，不代表沒有授權問題；本站的判斷依據是各套件實際的授權條款。
         </p>
       </section>
     </div>

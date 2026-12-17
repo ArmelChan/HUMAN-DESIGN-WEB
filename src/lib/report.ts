@@ -177,7 +177,7 @@ export function buildReport(input: ReportInput, options: { subjectIsMinor: boole
   calculation.push({
     id: 'calc-external',
     heading: '外部驗證狀態',
-    text: '尚未與其他人類圖排圖軟體直接比對（pending_external_validation）。工程測試通過不等於科學驗證。',
+    text: '尚未與其他人類圖排圖軟件直接比對（狀態代碼 pending_external_validation）。工程測試通過不等於科學驗證。',
     basis: '計算驗證頁',
     layer: 'editorial',
   });
@@ -328,8 +328,8 @@ export function buildReport(input: ReportInput, options: { subjectIsMinor: boole
   limits.push(
     '出生時間、時區或夏令時間有誤，會改變啟動點，進而改變類型、權威或人生角色。1970 年以前部分地區的時區紀錄可能不完整。',
     '閘門輪起點在不同實作之間存在分歧（302° 與 302.057°），本站採 302°。',
-    '交點採密切交點；採平均交點的軟體可能得到不同的交點閘門或爻。',
-    '本站尚未與其他人類圖排圖軟體直接比對結果；第三方轉錄的參照圖屬二手資料。',
+    '交點採密切交點；採平均交點的軟件可能得到不同的交點閘門或爻。',
+    '本站尚未與其他人類圖排圖軟件直接比對結果；第三方轉錄的參照圖屬二手資料。',
     '計算出的行星位置是天文事實；把它們解讀為性格、決策方式或人生方向，是人類圖體系的主張，沒有經過科學驗證。',
     '閱讀描述性文字時，人容易覺得籠統的描述特別準（巴納姆效應）。反思問題是用來觀察，不是用來確認。',
     '你在反思區的回應不會改變計算結果；不認同某段解讀，不代表你或圖表有錯。',

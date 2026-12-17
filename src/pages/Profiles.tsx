@@ -22,7 +22,7 @@ export function ProfilesPage({ route }: { route: Route }) {
 
       <section className="section" aria-labelledby="hex-h">
         <h2 id="hex-h">六條爻</h2>
-        <p className="muted">易經的卦由下往上數爻。下卦（1–3）體系描述為較向內，上卦（4–6）較向外。點選一條爻可篩選下方的人生角色。</p>
+        <p className="muted">易經的卦由下往上數爻。下卦（1–3）體系描述為較向內，上卦（4–6）較向外。點按一條爻可篩選下方的人生角色。</p>
         <div className="hexagram" role="group" aria-label="依爻位篩選人生角色">
           {[...LINES].reverse().map((l) => (
             <button

@@ -2,7 +2,7 @@
 
 線上版本：https://claude.ai/artifact/GuYMvFZNZoCnqiKpb2CkDY
 
-（單一檔案版，由 `npm run build:artifact` 產生）
+（單一檔案版，由 `npm run build:artifact` 產生；發布的檔案是 `dist-artifact/index.html`）
 
 以互動 BodyGraph 為主要工具，介紹人類圖（Human Design）的能量中心、通道、閘門、類型、策略、內在權威與人生角色。
 個人排圖在瀏覽器內計算（見下方「個人排圖」）；本站不提供醫療、心理或命運方面的判斷。
@@ -18,6 +18,11 @@ npm run build      # 輸出至 dist/（相對路徑，可放任何靜態主機�
 ```
 
 路由使用 hash（`#/centers/sacral`、`#/channels/20-34`、`#/lab?g=20,34`），靜態主機不需要伺服器端設定，每個條目與實驗狀態都有可分享的網址。
+
+### 部署到 Vercel
+
+`vercel.json` 已設定 Vite 建置（`npm ci`、`npm run build`、輸出 `dist/`），並為 `/assets/` 加上長期快取及 `nosniff` 標頭。
+網站只有靜態檔案，不需要伺服器函式或環境變數。正式網域預設公開；預覽部署是否要求登入，視乎 Vercel 專案的 Deployment Protection 設定。
 
 ## 目錄
 
@@ -68,6 +73,8 @@ npm run build      # 輸出至 dist/（相對路徑，可放任何靜態主機�
 
 ## 個人報告、反思與同意（report-1.0.0）
 
+- 表單預設時區為香港（`Asia/Hong_Kong`），常用時區以香港、澳門、台灣居首。按「產生」時一次列出所有未填或格式不正確的欄位，欄位旁顯示說明，焦點移到第一個需要修正的欄位。
+- 複製純文字（`src/lib/clipboard.ts`）：先用 Clipboard API，被內嵌環境封鎖時改用舊式複製；兩者都失敗時在頁面列出報告全文並全選，讓使用者手動複製。
 - 時間準確度分三種：精確、約略（±15–120 分鐘）、只知道日期。只知道日期時，計算當地全天每 30 分鐘的結果，只採用全天不變的部分，不以中午或任何單一時刻代表出生時間（`src/lib/dayRange.ts`）。
 - 輸入時即時顯示 UTC 換算預覽，含夏令時間的重複與不存在時刻提示。
 - 報告七段（`src/lib/report.ts`）：計算結果、體系解釋、自我觀察與反思、一般健康與心理教育（不依圖表個人化，轉述 WHO）、象徵性人生方向、限制、來源與版權。報告產生器不接受姓名、性別、職業；反思回應不會改變報告。
@@ -94,10 +101,12 @@ npm run build && npx vite preview --port 4173 --strictPort &
 NODE_PATH=$(npm root -g) node e2e/site.e2e.cjs
 NODE_PATH=$(npm root -g) node e2e/figures.e2e.cjs   # 圖解：資料一致、破圖、深色模式、手機寬度
 NODE_PATH=$(npm root -g) node e2e/downloads.e2e.cjs # 下載：模擬 claude.ai 檢視器的各種回應
+NODE_PATH=$(npm root -g) node e2e/journey.e2e.cjs   # 第一次使用者路徑：首屏、表單錯誤、結果頁、複製後備、手機圖解（1280×800 與 390×844）
 ```
 
-單一檔案版也可以用同樣的測試：把 `dist-artifact/human-design.html` 包上平台會加的外框（doctype、`<meta charset>`、`<meta name=viewport>`）後以 UTF-8 提供，
-再把 `BASE` 環境變數設為該網址。直接開啟未包外框的檔案時沒有 viewport 設定，手機寬度的檢查會失敗，這不代表線上版有問題。
+`npm run build:artifact` 輸出兩個檔案：`dist-artifact/index.html` 是發布到 claude.ai 的完整文件（外框與線上第 5 版由平台加上的外框相同：doctype、`<meta charset>`、`<meta name=viewport>` 與安全區域樣式，另加 `lang` 與 `claude:search` 說明）；
+`dist-artifact/human-design.html` 是不含外框的片段。單一檔案版也可以用同樣的測試：以 UTF-8 提供 `dist-artifact/index.html`，再把 `BASE` 環境變數設為該網址。
+直接開啟片段檔時沒有 viewport 設定，手機寬度的檢查會失敗，這不代表線上版有問題。
 
 需要全域安裝的 Playwright（本專案未列為相依套件）。
 

@@ -29,7 +29,7 @@ export function ShareButton({ label = '複製這個條目的連結' }: { label?:
       await navigator.clipboard.writeText(url);
       setStatus('已複製連結。');
     } catch {
-      setStatus(`無法自動複製，請手動複製網址：${url}`);
+      setStatus(`瀏覽器不允許自動複製，請手動複製這個網址：${url}`);
     }
   };
   return (
@@ -70,5 +70,15 @@ export function NotFoundBlock({ what }: { what: string }) {
         <a href="#/">回到圖像探索</a>
       </p>
     </div>
+  );
+}
+
+/** 私隱提示用的鎖頭圖示（裝飾用）。 */
+export function LockIcon() {
+  return (
+    <svg className="lock-icon" width="16" height="18" viewBox="0 0 16 18" aria-hidden="true" focusable="false">
+      <rect x="1.5" y="7.5" width="13" height="9.5" rx="2" />
+      <path d="M4.5 7.5V5a3.5 3.5 0 0 1 7 0v2.5" fill="none" />
+    </svg>
   );
 }

@@ -154,7 +154,7 @@ export function HeroWheel() {
             : '正在計算現在太陽所在的閘門…'}
         </span>
         <span className="muted small">
-          閘門輪依規則表 {MANDALA_RULES.version} 繪製：黃經 0° 在右側、逆時針增加；起點在不同實作之間存在分歧（見<a href="#/verification">計算驗證</a>）。這是天文位置對應到體系規則的結果，不代表任何人的人類圖。
+          閘門輪顯示此刻太陽在 64 個閘門上的位置，不代表任何人的人類圖。各排圖實作對閘門輪起點的取值略有不同，詳見<a href="#/verification">計算驗證</a>。
         </span>
       </figcaption>
     </figure>

@@ -1,4 +1,5 @@
 import { Explorer } from '../components/Explorer';
+import { LockIcon } from '../components/Common';
 import { HeroWheel } from '../figures/GateWheel';
 import { replaceHash, type Route } from '../lib/router';
 import { decodeSelection, encodeSelection, type Selection } from '../lib/selection';
@@ -14,27 +15,53 @@ export function HomePage({ route }: { route: Route }) {
     <div className="page page-wide">
       <div className="intro-strip hero">
         <div className="hero-text">
-        <h1>
-          人類圖圖解
-          <span className="h1-sub">從 BodyGraph 的九個中心開始認識人類圖</span>
-        </h1>
-        <p>
-          點選圖中的形狀、連線或數字，右側（手機在下方）會說明它在人類圖體系中的意思。這張是結構圖，只畫出所有可能的中心、通道與閘門，<strong>不代表任何人的人類圖</strong>。
-        </p>
-        <p className="hero-links">
-          <a className="btn" href="#/chart">產生自己的圖</a>
-          <a className="btn btn-quiet" href="#/intro">先看一張圖怎麼讀</a>
-        </p>
+          <h1>
+            人類圖圖解
+            <span className="h1-sub">用互動圖解認識人類圖，並排出你自己的圖</span>
+          </h1>
+          <p>輸入出生日期、時間與出生地，網站會即時排出你的 BodyGraph（人類圖），並產生可下載的個人報告。不需註冊。</p>
+          <ol className="steps hero-steps" aria-label="排圖步驟">
+            <li>
+              <strong>填寫出生資料</strong>
+              <span>不知道出生時間也可以</span>
+            </li>
+            <li>
+              <strong>即時排圖</strong>
+              <span>類型、內在權威、人生角色</span>
+            </li>
+            <li>
+              <strong>保存報告</strong>
+              <span>下載 HTML 或複製純文字</span>
+            </li>
+          </ol>
+          <p className="hero-links">
+            <a className="btn btn-primary" href="#/chart">
+              開始排圖
+            </a>
+            <a className="btn btn-quiet" href="#/intro">
+              先看一張圖怎麼讀
+            </a>
+          </p>
+          <p className="privacy-note">
+            <LockIcon />
+            <span>只在你的瀏覽器內計算：出生資料不會上傳、不會放入網址，也不需要提供姓名。</span>
+          </p>
         </div>
         <HeroWheel />
       </div>
+
+      <p className="muted explorer-intro">
+        下方是<strong>結構圖</strong>，畫出所有可能的中心、通道與閘門，不代表任何人的人類圖。點按圖中的形狀、連線或數字，
+        <span className="only-wide">右側</span>
+        <span className="only-narrow">下方</span>會顯示它在人類圖體系中的意思。
+      </p>
 
       <Explorer
         selection={selection}
         onSelect={onSelect}
         modeLabel="結構圖・非個人資料"
         graphTitle="人類圖 BodyGraph 結構圖"
-        graphDescription="九個能量中心、36 條通道與 64 個閘門的示意圖。每個中心都可以點選查看說明。"
+        graphDescription="九個能量中心、36 條通道與 64 個閘門的示意圖。每個中心都可以點按查看說明。"
       />
 
       <section className="section" aria-labelledby="next-h">
