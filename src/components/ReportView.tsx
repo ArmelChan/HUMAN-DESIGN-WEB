@@ -1,6 +1,6 @@
 // 七段式個人報告。限制與來源兩段不收合，必要提示在結果頁與匯出檔都會出現。
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { LayerTag } from './Common';
 import { AREA_LABEL, type ReflectionArea } from '../data/content/reflection';
 import { EDUCATION_SOURCES } from '../data/content/education';
@@ -266,21 +266,28 @@ function ExportPanel({
 
   const [canSave, setCanSave] = useState(true);
   const [saving, setSaving] = useState(false);
-  // 自動複製被瀏覽器封鎖時，列出全文讓使用者手動複製。
-  const [manualText, setManualText] = useState<string | null>(null);
+  // 自動複製被瀏覽器封鎖時，列出全文讓使用者手動複製。每次封鎖加一，用來重新全選。
+  // 全文按目前的報告與匯出選項產生：換了出生資料、標題或反思選項，都不會留下上一份報告的內容。
+  const [manualRequest, setManualRequest] = useState(0);
   const manualRef = useRef<HTMLTextAreaElement>(null);
+  const reflectionInText = includeReflection ? reflection : null;
+  const manualText = useMemo(
+    () => (manualRequest > 0 ? reportToText(report, opts()) : null),
+    [manualRequest, report, reflectionInText, provenance, birthSummary, title],
+  );
   // 先確認是否在 claude.ai 檢視器中；這一步不會跳出提示
   useEffect(() => {
     void platformDownloads();
   }, []);
+  // 只在按下複製時移動焦點；之後內容更新（例如正在輸入標題）不會搶走焦點。
   useEffect(() => {
-    if (manualText === null) return;
+    if (manualRequest === 0) return;
     const ta = manualRef.current;
     if (!ta) return;
     ta.focus({ preventScroll: true });
     ta.select();
     ta.scrollIntoView({ block: 'nearest' });
-  }, [manualText]);
+  }, [manualRequest]);
 
   const download = async () => {
     setSaving(true);
@@ -291,13 +298,12 @@ function ExportPanel({
     setSaving(false);
   };
   const copy = async () => {
-    const text = reportToText(report, opts());
-    const outcome = await copyText(text);
+    const outcome = await copyText(reportToText(report, opts()));
     if (outcome === 'copied') {
-      setManualText(null);
+      setManualRequest(0);
       setStatus('已複製報告純文字，可以貼到記事本、電郵或通訊軟件保存。');
     } else {
-      setManualText(text);
+      setManualRequest((n) => n + 1);
       setStatus('這個瀏覽器不允許自動複製。報告全文已列在下方並已全選，請手動複製。');
     }
   };

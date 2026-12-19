@@ -199,6 +199,29 @@ async function generate(page, { tap = false } = {}) {
     check(`${tag} 複製被封鎖：說明如何手動複製`, (await b.locator('.export-status').innerText()).includes('手動複製') && (await b.locator('.manual-copy').innerText()).includes('長按'));
     check(`${tag} 複製被封鎖：頁面無水平捲動`, await noHorizontalScroll(b));
     if (OUT) await b.screenshot({ path: `${OUT}/j-${mobile ? 'm' : 'd'}-manual-copy.png` });
+
+    // 手動複製框跟隨目前內容：加入或取消反思筆記、改標題、換出生資料重新產生，都不會留下上一份報告
+    const manualValue = () => b.inputValue('#export-manual');
+    await b.locator('.reflect-item').first().locator('textarea').nth(1).fill('上週其實很平穩');
+    await b.check('#export-reflection');
+    check(`${tag} 手動複製框：勾選反思筆記後全文即時包含筆記`, (await manualValue()).includes('上週其實很平穩'));
+    await b.uncheck('#export-reflection');
+    check(`${tag} 手動複製框：取消反思筆記後全文不再包含筆記`, !(await manualValue()).includes('上週其實很平穩'));
+    await b.fill('#export-title', '給自己的報告');
+    check(
+      `${tag} 手動複製框：改標題後全文即時更新，焦點留在標題欄`,
+      (await manualValue()).startsWith('給自己的報告') && (await b.evaluate(() => document.activeElement && document.activeElement.id)) === 'export-title',
+    );
+    await b.fill('#birth-date', '1985-03-15');
+    await b.fill('#birth-time', '08:00');
+    await b.click('#generate');
+    await b.waitForFunction(() => document.querySelector('#result .conversion')?.textContent.includes('1985-03-15 08:00'));
+    const regenerated = (await b.locator('#export-manual').count()) ? await manualValue() : '';
+    check(
+      `${tag} 手動複製框：換出生資料重新產生後不再顯示上一份報告`,
+      !regenerated.includes('1990-05-05') && (regenerated === '' || regenerated.includes('1985-03-15 08:00')),
+      regenerated.split('\n').find((l) => l.startsWith('出生資料')) || '(已收起)',
+    );
     await blocked.close();
   }
 
