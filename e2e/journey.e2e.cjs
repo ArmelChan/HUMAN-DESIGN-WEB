@@ -122,6 +122,25 @@ async function generate(page, { tap = false } = {}) {
     check(`${tag} 結果頁無水平捲動`, await noHorizontalScroll(p));
     if (OUT) await p.screenshot({ path: `${OUT}/j-${mobile ? 'm' : 'd'}-result.png` });
 
+    // 3b. 你的通道與閘門：與圖一致、按鈕夠大、點按後留在結果頁
+    const list = await p.evaluate(() => {
+      const bothOn = [...document.querySelectorAll('#result-graph .bg-channel')].filter((g) => g.querySelectorAll('.ch-half.is-on').length === 2).length;
+      const heights = [...document.querySelectorAll('.active-elements .pill, .active-channel-main')].map((b) => b.getBoundingClientRect().height);
+      const box = document.querySelector('.active-elements');
+      return { cards: document.querySelectorAll('.active-channel').length, bothOn, minH: Math.round(Math.min(...heights)), overflow: box.scrollWidth > box.clientWidth };
+    });
+    check(`${tag} 通道清單：卡片與圖上成立的通道一致`, list.cards === list.bothOn && list.cards > 0, JSON.stringify(list));
+    check(`${tag} 通道清單：按鈕高度足夠點按（手機至少 44px）`, list.minH >= (mobile ? 44 : 36), JSON.stringify(list));
+    check(`${tag} 通道清單：沒有超出版面`, !list.overflow && (await noHorizontalScroll(p)));
+    const firstCard = p.locator('.active-channel-main').first();
+    const firstId = await firstCard.locator('.active-channel-id').innerText();
+    if (mobile) await firstCard.tap();
+    else await firstCard.click();
+    await p.waitForTimeout(300);
+    const shown = await p.locator(mobile ? '#result .sheet-current' : '#result .current strong').innerText();
+    check(`${tag} 通道清單：點按後留在結果頁，說明顯示該通道`, (await p.evaluate(() => location.hash)) === '#/chart' && shown.includes(`通道 ${firstId}`), `${shown} / ${firstId}`);
+    if (OUT) await p.screenshot({ path: `${OUT}/j-${mobile ? 'm' : 'd'}-channel.png` });
+
     // 4. 圖解互動
     if (mobile) {
       await p.evaluate(() => document.querySelector('#result-graph').scrollIntoView({ behavior: 'instant' }));

@@ -126,6 +126,7 @@ export function Explorer({
           activeGates={activeGates}
           onToggleGate={onToggleGate}
           gateSources={gateSources}
+          gateActivations={personal?.gateActivations}
           title={graphTitle}
           description={graphDescription}
         />

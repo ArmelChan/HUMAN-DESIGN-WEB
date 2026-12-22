@@ -13,18 +13,55 @@ import {
 } from '../data/structure';
 import { CENTER_CONTENT, CENTER_STATE_NOTES } from '../data/content/centers';
 import type { CenterState } from '../lib/derive';
+import type { GateSource } from '../lib/chart';
 import type { Selection } from '../lib/selection';
-import { LayerTag, VerificationBadge } from './Common';
+import { LayerTag, SOURCE_INFO, SourceSwatch, VerificationBadge } from './Common';
 
 /** 個人排圖時傳入：讓說明面板顯示該部位在使用者圖中的狀態。 */
 export interface PersonalContext {
   /** 例如「規則實驗中的狀態」或「你的圖中的狀態」。 */
   stateLabel: string;
-  /** 每個閘門被哪些啟動點啟動，例如「人格・太陽」。 */
+  /** 每個閘門被哪些啟動點啟動，例如「人格太陽（41.3）」。 */
   gateActivations: Map<number, string[]>;
   activeChannels: Set<string>;
+  /** 每個上色的閘門來自人格、設計或兩者，用來說明顏色。 */
+  gateSources?: Map<number, GateSource>;
   /** 只知道日期時，無法確定的中心改用這段文字說明。 */
   centerNote?: Partial<Record<CenterId, string>>;
+  /** 只知道日期時：上色的閘門之中，沒有星體全天停留、由同一面的星體輪流經過的閘門。 */
+  turnGates?: Set<number>;
+  /** 只知道日期時：全天都有啟動、但人格與設計輪流的閘門（圖上不上色），以及經過它的啟動點。 */
+  mixedGates?: Map<number, string[]>;
+  /** 只知道日期時：一天之中只有部分時間被啟動的閘門，以及經過它的啟動點。 */
+  partialGates?: Map<number, string[]>;
+  /** 只知道日期時：一天之中只有部分時間成立的通道。 */
+  partialChannels?: Set<string>;
+}
+
+/** 上色閘門的顏色說明；沒有來源資料（例如規則實驗）時不顯示。 */
+/** 閘門在個人圖中由誰啟動；只知道日期時另外說明輪流與部分時間的情況。 */
+export function gateStateText(n: number, personal: PersonalContext): string {
+  const labels = personal.gateActivations.get(n);
+  if (labels) return personal.turnGates?.has(n) ? `一天之中由 ${labels.join('、')} 輪流啟動，合起來全天都有啟動` : `由 ${labels.join('、')} 啟動`;
+  const mixed = personal.mixedGates?.get(n);
+  if (mixed) return `全天都有啟動：一天之中由 ${mixed.join('、')} 輪流啟動。人格與設計輪流，顏色隨出生時間改變，所以圖上沒有上色`;
+  const partial = personal.partialGates?.get(n);
+  if (partial) return `一天之中只有部分時間由 ${partial.join('、')} 啟動，無法確定`;
+  return '這個閘門沒有被啟動';
+}
+
+function SourceLine({ n, personal }: { n: number; personal: PersonalContext }) {
+  const src = personal.gateSources?.get(n);
+  if (!src) return null;
+  const info = SOURCE_INFO[src];
+  return (
+    <p className="source-line">
+      <SourceSwatch source={src} />
+      <span>
+        圖上的{info.colour}：{info.meaning}。
+      </span>
+    </p>
+  );
 }
 
 interface Props {
@@ -241,16 +278,7 @@ function ChannelView({ id, onSelect, personal, H }: { id: string; onSelect: Prop
           <dd>「{ch.provisionalName}」為網站暫譯，台灣出版品的譯名尚未逐條核對。</dd>
         </div>
       </dl>
-      {personal && (
-        <p className="state-line">
-          <strong>
-            {personal.stateLabel}：{personal.activeChannels.has(ch.id) ? '這條通道成立' : '這條通道沒有成立'}
-          </strong>
-          {!personal.activeChannels.has(ch.id) &&
-            ch.gates.some((g) => personal.gateActivations.has(g)) &&
-            `（已啟動閘門 ${ch.gates.filter((g) => personal.gateActivations.has(g)).join('、')}，另一端沒有）`}
-        </p>
-      )}
+      {personal && <ChannelState id={ch.id} gates={ch.gates} personal={personal} />}
       <p className="not-included">
         <VerificationBadge status="notIncluded" /> 這條通道的詳細解讀尚未收錄。本站目前只提供結構資訊，不以推測補上內容。
       </p>
@@ -259,6 +287,44 @@ function ChannelView({ id, onSelect, personal, H }: { id: string; onSelect: Prop
         <a href={`#/channels/${ch.id}`}>在通道頁閱讀</a>
       </footer>
     </article>
+  );
+}
+
+function ChannelState({ id, gates, personal }: { id: string; gates: [number, number]; personal: PersonalContext }) {
+  const on = personal.activeChannels.has(id);
+  const activated = gates.filter((g) => personal.gateActivations.has(g) || personal.mixedGates?.has(g));
+  if (!on && personal.partialChannels?.has(id)) {
+    return (
+      <p className="state-line">
+        <strong>{personal.stateLabel}：一天之中只有部分時間成立，無法確定</strong>
+      </p>
+    );
+  }
+  return (
+    <>
+      <p className="state-line">
+        <strong>
+          {personal.stateLabel}：{on ? '這條通道成立' : '這條通道沒有成立'}
+        </strong>
+        {!on && activated.length > 0 && `（已啟動閘門 ${activated.join('、')}，另一端沒有）`}
+      </p>
+      {on && (
+        <ul className="source-list">
+          {gates.map((g) => {
+            const src = personal.gateSources?.get(g);
+            return (
+              <li key={g}>
+                {src && <SourceSwatch source={src} />}
+                <span>
+                  閘門 {g}：{gateStateText(g, personal)}
+                  {src ? `（${SOURCE_INFO[src].colour}，${SOURCE_INFO[src].label}）` : ''}
+                </span>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </>
   );
 }
 
@@ -303,10 +369,13 @@ function GateView({ n, onSelect, personal, H }: { n: number; onSelect: Props['on
         </div>
       </dl>
       {personal && (
-        <p className="state-line">
-          <strong>{personal.stateLabel}：</strong>
-          {personal.gateActivations.has(n) ? `由 ${personal.gateActivations.get(n)!.join('、')} 啟動` : '這個閘門沒有被啟動'}
-        </p>
+        <>
+          <p className="state-line">
+            <strong>{personal.stateLabel}：</strong>
+            {gateStateText(n, personal)}
+          </p>
+          {personal.gateActivations.has(n) && <SourceLine n={n} personal={personal} />}
+        </>
       )}
       <p className="not-included">
         <VerificationBadge status="notIncluded" /> 閘門的詳細解讀與六條爻的內容尚未收錄。

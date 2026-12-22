@@ -1,6 +1,33 @@
 import { useState, type ReactNode } from 'react';
 import { shareLink } from '../lib/router';
 import { LAYER_LABEL, VERIFICATION_LABEL, type Layer, type Verification } from '../data/sources';
+import type { GateSource } from '../lib/chart';
+
+/**
+ * 個人排圖中閘門顏色的意思。用字與圖例、詞彙表「人格／設計」及人生角色頁一致，
+ * 「意識面／潛意識面」是體系的稱呼，不是心理學結論。
+ */
+export const SOURCE_INFO: Record<GateSource, { label: string; colour: string; meaning: string }> = {
+  personality: { label: '人格', colour: '深色', meaning: '人格（體系稱為意識面）：出生時刻的星體位置' },
+  design: { label: '設計', colour: '紅色', meaning: '設計（體系稱為潛意識面）：太陽回推 88° 的時刻，約出生前三個月' },
+  both: { label: '人格與設計', colour: '紅底深色虛線', meaning: '人格與設計兩個時刻的星體都落在這個閘門' },
+};
+
+/** 與圖例相同的小線段，標示閘門來自人格、設計或兩者（裝飾用，文字另有說明）。 */
+export function SourceSwatch({ source }: { source: GateSource }) {
+  return (
+    <svg className="source-swatch" width="26" height="12" viewBox="0 0 26 12" aria-hidden="true" focusable="false">
+      {source === 'both' ? (
+        <>
+          <line x1="2" y1="6" x2="24" y2="6" className="lg-line-both-base" />
+          <line x1="2" y1="6" x2="24" y2="6" className="lg-line-both-dash" />
+        </>
+      ) : (
+        <line x1="2" y1="6" x2="24" y2="6" className={source === 'design' ? 'lg-line-design' : 'lg-line-on'} />
+      )}
+    </svg>
+  );
+}
 
 export function VerificationBadge({ status }: { status: Verification }) {
   const info = VERIFICATION_LABEL[status];
