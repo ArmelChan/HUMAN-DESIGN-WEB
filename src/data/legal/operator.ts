@@ -9,8 +9,8 @@ export interface OperatorField {
 }
 
 export const OPERATOR_FIELDS: OperatorField[] = [
-  { key: 'legalName', label: '營運者名稱（個人或公司）', value: null, note: '條款與隱私聲明的責任主體。' },
-  { key: 'contact', label: '聯絡方式（電郵或表單）', value: null, note: '一般聯絡、隱私請求與條款問題。' },
+  { key: 'legalName', label: '營運者名稱（個人或公司）', value: null, note: '條款與私隱聲明的責任主體。' },
+  { key: 'contact', label: '聯絡方式（電郵或表單）', value: null, note: '一般聯絡、私隱請求與條款問題。' },
   { key: 'copyrightContact', label: '侵權通知聯絡方式', value: null, note: '權利人提出通知的管道。' },
   { key: 'address', label: '營運地址或登記地', value: null, note: '依適用法律可能為必要資訊。' },
   { key: 'serviceRegions', label: '服務地區', value: null, note: '決定適用的消費者與個資法規。' },

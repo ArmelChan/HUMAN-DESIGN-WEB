@@ -45,7 +45,7 @@ export function ConsentPanel({ record, outdatedVersion, termsChecked, onTermsChe
           </div>
         ))}
         <p>
-          另見<a href="#/terms">使用條款頁</a>、<a href="#/privacy">隱私聲明</a>與<a href="#/copyright">版權與使用指引</a>。
+          另見<a href="#/terms">使用條款頁</a>、<a href="#/privacy">私隱聲明</a>與<a href="#/copyright">版權與使用指引</a>。
         </p>
       </details>
 

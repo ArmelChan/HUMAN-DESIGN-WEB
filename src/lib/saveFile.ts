@@ -59,7 +59,7 @@ export const SAVE_MESSAGE: Record<SaveOutcome, string> = {
   busy: '已有一個下載確認視窗開著，請先處理它，稍後再試。',
   'format-blocked': '這個環境目前不允許下載 HTML 檔，請改用「複製純文字」。',
   unavailable: '這個檢視環境無法下載檔案，請改用「複製純文字」。',
-  failed: '下載沒有完成，請再試一次，或改用「複製純文字」。',
+  failed: '下載沒有完成。請再試一次，或改用旁邊的「複製純文字」。',
 };
 
 /** 一般瀏覽器的下載方式。 */
@@ -87,8 +87,13 @@ export async function saveFile(
 ): Promise<SaveOutcome> {
   const ns = downloads === undefined ? await platformDownloads() : downloads;
   if (!ns) {
-    fallback(filename, data, mime);
-    return 'browser';
+    // 瀏覽器可能拒絕建立檔案（例如受限的內嵌網頁或空間不足）；必須回報失敗，不可讓介面停在「準備中」。
+    try {
+      fallback(filename, data, mime);
+      return 'browser';
+    } catch {
+      return 'failed';
+    }
   }
   try {
     await ns.save({ filename, data: new Blob([data], { type: mime }) });

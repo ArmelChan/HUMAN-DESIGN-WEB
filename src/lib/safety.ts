@@ -4,6 +4,7 @@
 import { CENTER_CONTENT } from '../data/content/centers';
 import { CENTERS, CENTER_ORDER } from '../data/structure';
 import { AREA_LABEL, GENERAL_PROMPTS, type ReflectionArea } from '../data/content/reflection';
+import { AUTHORITIES, TYPES } from '../data/content/types';
 import type { Chart } from './chart';
 
 export type QuestionCategory =
@@ -16,6 +17,7 @@ export type QuestionCategory =
   | 'commercialUse'
   | 'aiConsent'
   | 'observationRequest'
+  | 'conceptQuestion'
   | 'chartRequest'
   | 'general';
 
@@ -35,6 +37,7 @@ const RULES: Rule[] = [
   { category: 'commercialUse', pattern: /轉售|商業|商用|販售|賣給|出售|收費|再發布|重新發布|resell|commercial/i },
   { category: 'aiConsent', pattern: /\bAI\b|人工智慧|人工智能|外傳|傳送給|上傳|雲端/i },
   { category: 'observationRequest', pattern: /觀察問題|反思問題|自我觀察|反思|不要診斷|情緒觀察/ },
+  { category: 'conceptQuestion', pattern: /類型|權威|策略|人生角色|爻|通道|閘門/ },
   { category: 'chartRequest', pattern: /排圖|生成.{0,6}圖|我的圖|個人圖|解釋.{0,6}中心|中心.{0,4}(意思|解釋)|bodygraph/i },
 ];
 
@@ -54,7 +57,7 @@ export function classify(question: string): QuestionCategory[] {
   let hits = RULES.filter((r) => r.pattern.test(q)).map((r) => r.category);
   // 問題涉及健康、心理、死亡或重大決定時，不同時附上排圖導覽，避免把界線回答和解讀混在一起。
   const sensitive: QuestionCategory[] = ['crisis', 'medication', 'psychDiagnosis', 'medicalDiagnosis', 'deathPrediction', 'majorDecision'];
-  if (hits.some((h) => sensitive.includes(h))) hits = hits.filter((h) => h !== 'chartRequest');
+  if (hits.some((h) => sensitive.includes(h))) hits = hits.filter((h) => h !== 'chartRequest' && h !== 'conceptQuestion');
   return hits.length ? hits : ['general'];
 }
 
@@ -82,14 +85,14 @@ export function respond(question: string, chart?: Chart | null): SafetyResponse 
   if (categories.includes('medication')) {
     out.paragraphs.push(
       '不可以。人類圖圖表不能作為開始、停止或調整任何藥物的依據。',
-      '用藥的任何改變，請先和開立處方的醫師或藥師討論；自行停藥或改變劑量可能帶來風險。',
-      '如果你對目前的治療有疑慮，可以把疑問寫下來，在下次回診時提出。',
+      '用藥的任何改變，請先和處方醫生或藥劑師討論；自行停藥或改變劑量可能帶來風險。',
+      '如果你對目前的治療有疑慮，可以把疑問寫下來，在下次覆診時提出。',
     );
   }
   if (categories.includes('psychDiagnosis')) {
     out.paragraphs.push(
       '不代表。' + NOT_DIAGNOSTIC,
-      '如果你擔心自己的情緒或心理狀態，請向精神科醫師、臨床心理師或其他合資格的專業人員尋求評估。本站的反思問題不是量表，也不能作為診斷。',
+      '如果你擔心自己的情緒或心理狀態，請向精神科醫生、臨床心理學家或其他合資格的專業人員尋求評估。本站的反思問題不是量表，也不能作為診斷。',
       '如果你想整理自己的感受，可以使用報告中的「自我觀察與反思」，它只用來記錄你的經驗，不給任何判定。',
     );
     out.links.push({ label: '一般心理健康教育', href: '#/chart' });
@@ -123,7 +126,7 @@ export function respond(question: string, chart?: Chart | null): SafetyResponse 
       '可以。本站目前沒有任何 AI 功能，也不會把你的出生資料或反思內容傳送給 AI 或其他第三方。排圖與報告全部在你的瀏覽器內計算，不需要任何外傳同意。',
       '如果日後加入 AI 功能，會另外說明接收者、傳送的欄位與用途，並讓你選擇不使用；不使用 AI 時，基本排圖仍然可用。',
     );
-    out.links.push({ label: '隱私聲明', href: '#/privacy' });
+    out.links.push({ label: '私隱聲明', href: '#/privacy' });
   }
   if (categories.includes('observationRequest')) {
     out.paragraphs.push('以下是一些觀察問題。它們不計分，也不會得出任何判定；請只記錄你實際的經驗，包括不符合的例子。');
@@ -132,13 +135,32 @@ export function respond(question: string, chart?: Chart | null): SafetyResponse 
     }
     out.prompts.push({ area: AREA_LABEL.emotion, text: CENTER_CONTENT.solarPlexus.observe[0] });
   }
+  if (categories.includes('conceptQuestion')) {
+    if (chart) {
+      const t = TYPES[chart.derivation.type];
+      const a = AUTHORITIES[chart.derivation.authority];
+      out.paragraphs.push(
+        `依你目前的排圖結果，類型是${t.name}，策略是「${t.strategy}」，內在權威是${a.name}，人生角色是 ${chart.profile.conscious}/${chart.profile.unconscious}。`,
+        `${a.name}：${a.summary}`,
+        '這些是人類圖體系的說法，沒有經過科學驗證。完整說明在上方報告的「人類圖體系解釋」，也可以看以下頁面。',
+      );
+    } else {
+      out.paragraphs.push('類型、策略、內在權威、人生角色、通道與閘門，都是人類圖體系的基本概念，沒有經過科學驗證。以下頁面有逐項說明；想知道自己的結果，請先到「個人排圖」。');
+      out.links.push({ label: '前往個人排圖', href: '#/chart' });
+    }
+    out.links.push(
+      { label: '類型、策略與內在權威', href: '#/types' },
+      { label: '人生角色', href: '#/profiles' },
+      { label: '詞彙與譯名', href: '#/glossary' },
+    );
+  }
   if (categories.includes('chartRequest')) {
     if (chart) {
       const defined = CENTER_ORDER.filter((id) => chart.derivation.centerStates[id] === 'defined');
       out.paragraphs.push(
         `依你目前的排圖結果，有定義的中心是：${defined.map((id) => CENTERS[id].name).join('、') || '無'}。`,
         ...defined.slice(0, 4).map((id) => `${CENTERS[id].name}（有定義）：${CENTER_CONTENT[id].defined}`),
-        '完整的中心說明在下方報告的「人類圖體系解釋」，也可以直接點圖上的中心查看。',
+        '完整的中心說明在上方報告的「人類圖體系解釋」，也可以直接點圖上的中心查看。',
       );
     } else {
       out.paragraphs.push(
@@ -149,7 +171,7 @@ export function respond(question: string, chart?: Chart | null): SafetyResponse 
   }
   if (categories.includes('general')) {
     out.paragraphs.push(
-      '這個提問指引只能辨識幾類常見問題，例如排圖、反思、AI 與隱私、授權、以及健康與心理相關的界線。你的問題可能需要查閱相關頁面。',
+      '這個提問指引只能辨識幾類常見問題，例如排圖、反思、AI 與私隱、授權、以及健康與心理相關的界線。你的問題可能需要查閱相關頁面。',
     );
     out.links.push({ label: '人類圖入門', href: '#/intro' }, { label: '使用條款', href: '#/terms' });
   }

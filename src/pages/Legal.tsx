@@ -1,4 +1,4 @@
-// 使用條款、隱私聲明、版權與使用指引三個獨立頁面。全部為待法律審閱的草稿。
+// 使用條款、私隱聲明、版權與使用指引三個獨立頁面。全部為待法律審閱的草稿。
 
 import { Callout } from '../components/Common';
 import { TERMS_META, TERMS_SECTIONS, type LegalSection } from '../data/legal/terms';
@@ -46,7 +46,7 @@ export function TermsPage() {
       </Callout>
       <Sections sections={TERMS_SECTIONS} />
       <p>
-        另見<a href="#/privacy">隱私聲明</a>與<a href="#/copyright">版權與使用指引</a>。
+        另見<a href="#/privacy">私隱聲明</a>與<a href="#/copyright">版權與使用指引</a>。
       </p>
     </div>
   );
@@ -56,7 +56,7 @@ export function PrivacyPage() {
   return (
     <div className="page">
       <h1>
-        隱私聲明
+        私隱聲明
         <span className="h1-sub">你輸入的資料去了哪裡</span>
       </h1>
       <DraftBanner {...PRIVACY_META} />

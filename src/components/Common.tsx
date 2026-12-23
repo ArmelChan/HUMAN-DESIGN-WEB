@@ -65,9 +65,15 @@ export function Callout({ tone = 'info', title, children }: { tone?: 'info' | 'c
 export function NotFoundBlock({ what }: { what: string }) {
   return (
     <div className="empty">
-      <p>找不到{what}。可能是網址打錯，或本站尚未收錄。</p>
-      <p>
-        <a href="#/">回到圖像探索</a>
+      <h1>找不到{what}</h1>
+      <p>可能是網址輸入有誤，或本站尚未收錄。</p>
+      <p className="pill-row">
+        <a className="pill" href="#/">
+          回到首頁
+        </a>
+        <a className="pill" href="#/chart">
+          前往個人排圖
+        </a>
       </p>
     </div>
   );

@@ -116,54 +116,57 @@ export function ProvenanceView({ chart }: { chart: Chart }) {
   return (
     <section className="section" aria-labelledby="prov-h">
       <h3 id="prov-h">計算紀錄</h3>
-      <p className="muted">每張圖都保留下列資訊，方便日後重現或與其他軟件比對。這些值由程式在計算時記錄，不是事後補寫。</p>
-      <dl className="facts">
-        <div>
-          <dt>輸入</dt>
-          <dd>{p.input ? `${p.input.localDateTime}・${p.input.zone}・${p.input.offset}・${p.input.precision}` : '—'}</dd>
-        </div>
-        <div>
-          <dt>UTC</dt>
-          <dd>人格 {p.birthUtc}｜設計 {p.designUtc}（相差 {p.daysBetween.toFixed(4)} 天）</dd>
-        </div>
-        <div>
-          <dt>星曆引擎</dt>
-          <dd>
-            {p.engine.name} {p.engine.version}（{p.engine.license}）・資料檔：{p.engine.dataFiles}
-          </dd>
-        </div>
-        <div>
-          <dt>計算設定</dt>
-          <dd>
-            回歸黃道・地心・當日真黃道與真春分點・視位置・{NODE_MODE_LABEL[p.settings.nodeMode]}
-          </dd>
-        </div>
-        <div>
-          <dt>規則表</dt>
-          <dd>
-            {p.rules.version}・起點 {p.rules.startLongitude}°・區間 {p.rules.interval}
-          </dd>
-        </div>
-        <div>
-          <dt>設計時刻求根</dt>
-          <dd>
-            {p.solver.method}；{p.solver.iterations} 次迭代，殘差 {p.solver.residualDeg.toExponential(2)}°，停止條件：{p.solver.stopReason === 'residual' ? `殘差小於 ${p.solver.tolerance.residualDeg}°` : p.solver.stopReason === 'step' ? `時間步長小於 ${p.solver.tolerance.stepSeconds} 秒` : '達到迭代上限'}
-          </dd>
-        </div>
-        <div>
-          <dt>外部驗證</dt>
-          <dd>{p.externalValidation}（尚未與其他排圖軟件直接比對）</dd>
-        </div>
-      </dl>
+      <p className="muted">記錄這張圖用了什麼時間、演算法與規則計算，方便日後重現或與其他軟件比對。一般閱讀不需要看。</p>
       <details className="more">
-        <summary>以 JSON 檢視</summary>
-        <textarea className="prov-json" readOnly value={json} rows={14} aria-label="計算紀錄 JSON" />
-        <p>
-          <button type="button" className="btn btn-quiet" onClick={copy}>
-            複製計算紀錄
-          </button>{' '}
-          <span className="muted small" role="status" aria-live="polite">{status}</span>
-        </p>
+        <summary>查看技術資料</summary>
+        <dl className="facts">
+          <div>
+            <dt>輸入</dt>
+            <dd>{p.input ? `${p.input.localDateTime}・${p.input.zone}・${p.input.offset}・${p.input.precision}` : '—'}</dd>
+          </div>
+          <div>
+            <dt>UTC</dt>
+            <dd>人格 {p.birthUtc}｜設計 {p.designUtc}（相差 {p.daysBetween.toFixed(4)} 天）</dd>
+          </div>
+          <div>
+            <dt>星曆引擎</dt>
+            <dd>
+              {p.engine.name} {p.engine.version}（{p.engine.license}）・資料檔：{p.engine.dataFiles}
+            </dd>
+          </div>
+          <div>
+            <dt>計算設定</dt>
+            <dd>
+              回歸黃道・地心・當日真黃道與真春分點・視位置・{NODE_MODE_LABEL[p.settings.nodeMode]}
+            </dd>
+          </div>
+          <div>
+            <dt>規則表</dt>
+            <dd>
+              {p.rules.version}・起點 {p.rules.startLongitude}°・區間 {p.rules.interval}
+            </dd>
+          </div>
+          <div>
+            <dt>設計時刻求根</dt>
+            <dd>
+              {p.solver.method}；{p.solver.iterations} 次迭代，殘差 {p.solver.residualDeg.toExponential(2)}°，停止條件：{p.solver.stopReason === 'residual' ? `殘差小於 ${p.solver.tolerance.residualDeg}°` : p.solver.stopReason === 'step' ? `時間步長小於 ${p.solver.tolerance.stepSeconds} 秒` : '達到迭代上限'}
+            </dd>
+          </div>
+          <div>
+            <dt>外部驗證</dt>
+            <dd>尚未與其他排圖軟件直接比對（{p.externalValidation}）</dd>
+          </div>
+        </dl>
+        <details className="more">
+          <summary>完整紀錄（JSON 格式）</summary>
+          <textarea className="prov-json" readOnly value={json} rows={14} aria-label="計算紀錄 JSON" />
+          <p>
+            <button type="button" className="btn btn-quiet" onClick={copy}>
+              複製計算紀錄
+            </button>{' '}
+            <span className="muted small" role="status" aria-live="polite">{status}</span>
+          </p>
+        </details>
       </details>
     </section>
   );

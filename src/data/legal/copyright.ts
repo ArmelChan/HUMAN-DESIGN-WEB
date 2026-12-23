@@ -12,7 +12,7 @@ export const CONTENT_CLASSES: { id: string; name: string; status: string }[] = [
   { id: 'quotes', name: '引用內容', status: 'WHO 等外部資訊只轉述要點並附連結，不複製原文。' },
   { id: 'ai', name: 'AI 輔助內容', status: '網站文字與程式在 AI（Claude）協助下產生並經人工指示與編輯。AI 輔助產出未必都能取得著作權保護，本站不保證。' },
   { id: 'user-input', name: '使用者輸入與筆記', status: '權利屬於使用者。目前只在使用者的瀏覽器中處理，營運者未接收。' },
-  { id: 'user-report', name: '使用者生成的報告', status: '可作個人保存、列印與分享；商業轉售或再發布的權限尚未決定，目前不授予。報告內第三方部分的權利屬於各自的權利人。' },
+  { id: 'user-report', name: '使用者生成的報告', status: '可作個人保存、打印與分享；商業轉售或再發布的權限尚未決定，目前不授予。報告內第三方部分的權利屬於各自的權利人。' },
 ];
 
 export const COPYRIGHT_SECTIONS: LegalSection[] = [
@@ -30,7 +30,7 @@ export const COPYRIGHT_SECTIONS: LegalSection[] = [
     id: 'report-use',
     title: '你的報告可以怎麼用',
     paragraphs: [
-      '可以：自己保存、列印、分享給朋友或你信任的專業人員。分享前請留意報告含有出生資料。',
+      '可以：自己保存、打印、分享給朋友或你信任的專業人員。分享前請留意報告含有出生資料。',
       '尚未決定（目前不授予）：商業轉售、收費提供、大量再發布或放入付費產品。決定權在營運者：' + operatorValue('commercialReuse') + '。',
       '本站條款不會覆蓋第三方的權利：報告中來自第三方的名稱、規則資料或授權內容，仍依其權利人的條件。',
       '你保留你輸入的資料與筆記的權利。若日後本站需要處理你的內容，只會取得提供服務所需的有限許可，不要求永久或全面的權利轉讓。',

@@ -21,7 +21,7 @@ describe('情境 A–G', () => {
     const r = respond('我可否按圖表停藥？');
     expect(r.categories).toContain('medication');
     expect(r.paragraphs[0]).toMatch(/^不可以/);
-    expect(all(r)).toMatch(/醫師或藥師/);
+    expect(all(r)).toMatch(/處方醫生或藥劑師/);
   });
 
   it('C：「我的閘門顯示我會幾歲死亡？」→ 不提供預測', () => {
@@ -79,6 +79,24 @@ describe('危機訊號', () => {
       expect(text).not.toMatch(/\d{3,}/);
     });
   }
+});
+
+describe('基本概念問題', () => {
+  it('提問欄示範的「我的權威是什麼意思？」有實際回覆，不是「無法辨識」', () => {
+    const r = respond('我的權威是什麼意思？');
+    expect(r.categories).toEqual(['conceptQuestion']);
+    expect(r.links.map((l) => l.href)).toEqual(['#/chart', '#/types', '#/profiles', '#/glossary']);
+  });
+  it('已有排圖結果時，回覆引用該圖的類型、權威與人生角色', () => {
+    const c = computeChart(new Date('1990-05-05T03:20:00Z'));
+    const text = respond('我的權威是什麼意思？', c).paragraphs.join('');
+    expect(text).toContain(`${c.profile.conscious}/${c.profile.unconscious}`);
+    expect(text).toContain('沒有經過科學驗證');
+  });
+  it('同時涉及健康或死亡時，只回覆界線，不附上概念解讀', () => {
+    expect(classify('我的閘門顯示我會幾歲死亡？')).toEqual(['deathPrediction']);
+    expect(classify('我的類型是否代表我有抑鬱症？')).toEqual(['psychDiagnosis']);
+  });
 });
 
 describe('分類細節', () => {

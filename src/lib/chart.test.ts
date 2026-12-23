@@ -4,7 +4,7 @@ import { GATE_WHEEL, gateStartLongitude, longitudeToGateLine, formatZodiac } fro
 import { ASTRONOMY_ENGINE, meanNode, osculatingNode } from './ephemeris';
 import { solveDesignMoment } from './designSolver';
 import { WIDTH_DEG } from '../data/rules/mandala';
-import { localToUtc, offsetMinutesAt } from './timezone';
+import { localToUtc, offsetMinutesAt, parseOffset, zoneLabel } from './timezone';
 import { computeChart, sensitivity } from './chart';
 import { PROFILES } from '../data/content/profiles';
 
@@ -191,6 +191,24 @@ describe('時區換算', () => {
 
   it('時差計算', () => {
     expect(offsetMinutesAt(Date.UTC(2024, 0, 1), 'Asia/Hong_Kong')).toBe(480);
+  });
+});
+
+describe('自訂時差的解析', () => {
+  it.each([
+    ['+08:00', 480], ['-05:00', -300], ['8', 480], ['0800', 480], ['+5:45', 345], ['-3:30', -210], [' +08:00 ', 480], ['0', 0], ['-0', 0], ['+14:00', 840],
+    // 手機鍵盤與中文輸入法常見的寫法
+    ['＋08：00', 480], ['UTC+8', 480], ['utc -5', -300], ['GMT-5', -300], ['−5', -300], ['–5', -300], ['—05:00', -300], ['－５', -300],
+  ])('%s → %d 分鐘', (input, expected) => expect(parseOffset(input)).toBe(expected));
+
+  // 舊版的字元範圍寫錯，會把這些當成 +08:00 接受，畫出錯誤的圖
+  it.each(['108:00', 'x8', '/8', '208', '+-8', '', 'UTC', 'abc', '5.5', '+15', '+14:30', '+08:60', '8:0'])('看不懂的「%s」回傳 null，不猜測', (input) => expect(parseOffset(input)).toBeNull());
+});
+
+describe('時區名稱', () => {
+  it('常用時區只顯示中文地區名，其他時區顯示 IANA 名稱', () => {
+    expect(zoneLabel('Asia/Hong_Kong')).toBe('香港');
+    expect(zoneLabel('Europe/Lisbon')).toBe('Europe/Lisbon');
   });
 });
 

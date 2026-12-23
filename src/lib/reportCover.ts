@@ -3,11 +3,9 @@
 import { CENTER_ORDER, type CenterId } from '../data/structure';
 import { AUTHORITIES, TYPES } from '../data/content/types';
 import { LINES } from '../data/content/profiles';
-import { MANDALA_RULES } from '../data/rules/mandala';
 import type { Chart, GateSource } from './chart';
 import type { DayRangeResult } from './dayRange';
 import type { DefinitionKind } from './derive';
-import { REPORT_VERSION } from './report';
 import { COLOR, bodygraphGroup, escapeXml, type StaticCenterState } from './staticBodygraph';
 
 const DEFINITION_LABEL: Record<DefinitionKind, string> = {
@@ -26,10 +24,9 @@ export interface CoverModel {
   centerStates: Record<CenterId, StaticCenterState>;
   gateSources: Map<number, GateSource>;
   generatedAt: string;
-  versions: string;
 }
 
-export const COVER_NOTICE_LINES = ['依人類圖體系規則計算・非醫療或心理診斷', '象徵性解讀不保證事件發生・外部驗證待完成'] as const;
+export const COVER_NOTICE_LINES = ['依人類圖體系規則計算・非醫療或心理診斷', '象徵性解讀不保證事件發生・尚未與其他軟件比對'] as const;
 export const COVER_NOTICE = COVER_NOTICE_LINES.join('・');
 const UNKNOWN = '無法確定';
 
@@ -56,7 +53,6 @@ export function coverFromChart(chart: Chart, opts: { title?: string; birthLine: 
     centerStates,
     gateSources: chart.gateSources,
     generatedAt: localDate(opts.generatedAt),
-    versions: `${REPORT_VERSION}・${MANDALA_RULES.version}`,
   };
 }
 
@@ -78,7 +74,6 @@ export function coverFromDay(day: DayRangeResult, opts: { title?: string; birthL
     centerStates,
     gateSources: day.stableGates,
     generatedAt: localDate(opts.generatedAt),
-    versions: `${REPORT_VERSION}・${MANDALA_RULES.version}`,
   };
 }
 
@@ -103,6 +98,13 @@ export const COVER_SIZE = { width: 800, height: 460 };
 /** 右欄文字從 x=300 起，右側留 40px 邊界。 */
 const TEXT_WIDTH = COVER_SIZE.width - 40 - 300;
 
+const FONT = "'Noto Sans TC','PingFang TC','Microsoft JhengHei',sans-serif";
+
+/** 封面的替代文字：螢幕閱讀器讀到的內容與畫面一致。 */
+function coverLabel(m: CoverModel): string {
+  return [m.title, m.modeLabel, ...m.facts.map((f) => `${f.label}：${f.value}`), COVER_NOTICE].join('；');
+}
+
 export function coverSvg(m: CoverModel): string {
   const W = COVER_SIZE.width;
   const H = COVER_SIZE.height;
@@ -113,14 +115,8 @@ export function coverSvg(m: CoverModel): string {
         `<text x="300" y="${192 + i * 52}" font-size="22" font-weight="700" fill="${COLOR.ink}" data-fact="${escapeXml(f.label)}">${escapeXml(fit(f.value, 22))}</text>`,
     )
     .join('');
-  const label = [
-    m.title,
-    m.modeLabel,
-    ...m.facts.map((f) => `${f.label}：${f.value}`),
-    COVER_NOTICE,
-  ].join('；');
   return (
-    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="${escapeXml(label)}" data-figure="report-cover" font-family="'Noto Sans TC','PingFang TC','Microsoft JhengHei',sans-serif">` +
+    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="${escapeXml(coverLabel(m))}" data-figure="report-cover" font-family="${FONT}">` +
     `<title>${escapeXml(m.title)}</title>` +
     `<rect x="1" y="1" width="${W - 2}" height="${H - 2}" rx="14" fill="${COLOR.surface}" stroke="${COLOR.centerStroke}" stroke-width="1.5"/>` +
     bodygraphGroup({ centerStates: m.centerStates, gateSources: m.gateSources, showGateNumbers: true, transform: 'translate(36 28) scale(0.56)' }) +
@@ -131,7 +127,40 @@ export function coverSvg(m: CoverModel): string {
     `<g font-size="12" fill="${COLOR.muted}"><rect x="40" y="430" width="14" height="6" fill="${COLOR.personality}"/><text x="60" y="437">人格</text><rect x="100" y="430" width="14" height="6" fill="${COLOR.design}"/><text x="120" y="437">設計</text><text x="160" y="437">實心中心＝有定義</text></g>` +
     `<line x1="290" y1="368" x2="${W - 40}" y2="368" stroke="${COLOR.centerStroke}" stroke-width="1"/>` +
     `<text x="300" y="390" font-size="14" fill="${COLOR.ink}" data-field="notice">${COVER_NOTICE_LINES.map((l, i) => `<tspan x="300" dy="${i === 0 ? 0 : 20}">${escapeXml(l)}</tspan>`).join('')}</text>` +
-    `<text x="300" y="437" font-size="12" fill="${COLOR.muted}">產生日期 ${escapeXml(m.generatedAt)}・${escapeXml(m.versions)}</text>` +
+    `<text x="300" y="437" font-size="12" fill="${COLOR.muted}">產生日期 ${escapeXml(m.generatedAt)}</text>` +
+    `</svg>`
+  );
+}
+
+export const COVER_PORTRAIT_SIZE = { width: 400, height: 640 };
+
+/** 直向封面：手機寬度下，橫向封面的字會縮到看不清，改用上下排列。內容與橫向相同。 */
+export function coverSvgPortrait(m: CoverModel): string {
+  const W = COVER_PORTRAIT_SIZE.width;
+  const H = COVER_PORTRAIT_SIZE.height;
+  const left = 22;
+  const valueX = 112;
+  const full = W - left * 2;
+  const facts = m.facts
+    .map(
+      (f, i) =>
+        `<text x="${left}" y="${142 + i * 30}" font-size="15" fill="${COLOR.muted}">${escapeXml(f.label)}</text>` +
+        `<text x="${valueX}" y="${142 + i * 30}" font-size="17" font-weight="700" fill="${COLOR.ink}" data-fact="${escapeXml(f.label)}">${escapeXml(fit(f.value, 17, W - left - valueX))}</text>`,
+    )
+    .join('');
+  return (
+    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="${escapeXml(coverLabel(m))}" data-figure="report-cover" data-layout="portrait" font-family="${FONT}">` +
+    `<title>${escapeXml(m.title)}</title>` +
+    `<rect x="1" y="1" width="${W - 2}" height="${H - 2}" rx="14" fill="${COLOR.surface}" stroke="${COLOR.centerStroke}" stroke-width="1.5"/>` +
+    `<text x="${left}" y="46" font-size="25" font-weight="700" fill="${COLOR.ink}" data-field="title">${escapeXml(fit(m.title, 25, full))}</text>` +
+    `<text x="${left}" y="74" font-size="15" fill="${COLOR.accent}">${escapeXml(fit(m.modeLabel, 15, full))}</text>` +
+    `<text x="${left}" y="100" font-size="14" fill="${COLOR.muted}">${escapeXml(fit(m.birthLine, 14, full))}</text>` +
+    `<line x1="${left}" y1="114" x2="${W - left}" y2="114" stroke="${COLOR.centerStroke}" stroke-width="1"/>` +
+    facts +
+    bodygraphGroup({ centerStates: m.centerStates, gateSources: m.gateSources, showGateNumbers: false, transform: 'translate(114 246) scale(0.43)' }) +
+    `<g font-size="13" fill="${COLOR.muted}"><rect x="${left}" y="561" width="14" height="6" fill="${COLOR.personality}"/><text x="${left + 20}" y="569">人格</text><rect x="${left + 62}" y="561" width="14" height="6" fill="${COLOR.design}"/><text x="${left + 82}" y="569">設計</text><text x="${left + 126}" y="569">實心中心＝有定義</text></g>` +
+    `<text x="${left}" y="592" font-size="13.5" fill="${COLOR.ink}" data-field="notice">${COVER_NOTICE_LINES.map((l, i) => `<tspan x="${left}" dy="${i === 0 ? 0 : 19}">${escapeXml(l)}</tspan>`).join('')}</text>` +
+    `<text x="${left}" y="630" font-size="12" fill="${COLOR.muted}">產生日期 ${escapeXml(m.generatedAt)}</text>` +
     `</svg>`
   );
 }

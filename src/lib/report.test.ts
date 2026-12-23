@@ -161,6 +161,25 @@ describe('匯出報告', () => {
     }
   });
 
+  it('報告正文不外露內部代碼；版本與比對狀態只留在匯出檔的來源段', () => {
+    const body = JSON.stringify([r.calculation, r.system, r.reflection, r.health, r.direction, r.limits, r.sources]);
+    expect(body).not.toMatch(/pending_external_validation|mandala-\d|report-\d/);
+    const text = reportToText(r, opts);
+    const at = text.indexOf('■ 7. 來源與版權');
+    expect(text.slice(0, at)).not.toMatch(/pending_external_validation|mandala-\d|report-\d/);
+    expect(text.slice(at)).toMatch(/mandala-\d[\s\S]*pending_external_validation[\s\S]*report-\d/);
+  });
+
+  it('只知道日期的匯出檔同樣記錄規則表版本與未比對狀態', () => {
+    const text = reportToText(r, { ...opts, provenance: null });
+    expect(text).toMatch(/mandala-\d/);
+    expect(text).toContain('pending_external_validation');
+  });
+
+  it('中文與英文名稱之間留有空格', () => {
+    for (const i of r.system) expect(i.text).not.toMatch(/連接G|與G/);
+  });
+
   it('預設不包含反思筆記；勾選後才包含', () => {
     const id = r.reflection[0].id;
     const reflection = { [id]: { answer: 'unsure' as const, example: '上週開會時', counterExample: '' } };

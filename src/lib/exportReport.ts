@@ -1,6 +1,7 @@
 // 報告匯出：產生獨立的 HTML 與純文字。必要提示（聲明、限制、驗證狀態、來源、使用範圍）一律包含，不能關閉。
 
 import { AREA_LABEL } from '../data/content/reflection';
+import { MANDALA_RULES } from '../data/rules/mandala';
 import type { Provenance } from './chart';
 import type { Report } from './report';
 import { formatOffset } from './timezone';
@@ -29,6 +30,8 @@ export interface ExportOptions {
   generatedAt: Date;
   /** 報告封面 SVG（與網頁相同的 coverSvg 輸出）；只用於 HTML 匯出。 */
   coverSvg?: string;
+  /** 直向封面，供窄螢幕顯示；沒有提供時一律用 coverSvg。 */
+  coverSvgPortrait?: string;
 }
 
 export const USAGE_NOTE =
@@ -83,9 +86,9 @@ export function reportBlocks(report: Report, opts: ExportOptions): Block[] {
         `規則表：${opts.provenance.rules.version}；起點 ${opts.provenance.rules.startLongitude}°`,
         `人格 UTC：${opts.provenance.birthUtc}；設計 UTC：${opts.provenance.designUtc}`,
         `設計時刻求根殘差：${opts.provenance.solver.residualDeg.toExponential(2)}°`,
-        `外部驗證：${opts.provenance.externalValidation}`,
+        `與其他軟件比對：未完成（${opts.provenance.externalValidation}）`,
       ]
-    : ['只知道出生日期：沒有單一的計算時刻，因此沒有計算紀錄。'];
+    : ['只知道出生日期：沒有單一的計算時刻，因此沒有計算紀錄。', `規則表：${MANDALA_RULES.version}；起點 ${MANDALA_RULES.startLongitude.value}°`, '與其他軟件比對：未完成（pending_external_validation）'];
   blocks.push({
     heading: '7. 來源與版權',
     lines: [...prov, ...report.sources.map((s) => (s.url ? `${s.label}　${s.url}` : s.label)), USAGE_NOTE, `報告版本：${report.version}`],
@@ -107,11 +110,11 @@ export function reportToHtml(report: Report, opts: ExportOptions): string {
   return `<!doctype html>
 <html lang="zh-Hant-HK"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>${title}</title>
-<style>body{font-family:'Noto Sans TC','PingFang TC','Microsoft JhengHei',sans-serif;line-height:1.8;max-width:46rem;margin:2rem auto;padding:0 1rem;color:#1f1d1a;background:#fff}h1{font-size:1.6rem}h2{font-size:1.15rem;margin-top:2rem;border-bottom:1px solid #ccc}section:first-of-type{border:2px solid #c8773b;padding:0 1rem;border-radius:8px}.cover{margin:1rem 0}.cover svg{width:100%;height:auto}</style>
+<style>body{font-family:'Noto Sans TC','PingFang TC','Microsoft JhengHei',sans-serif;line-height:1.8;max-width:46rem;margin:2rem auto;padding:0 1rem;color:#1f1d1a;background:#fff}h1{font-size:1.6rem}h2{font-size:1.15rem;margin-top:2rem;border-bottom:1px solid #ccc}section:first-of-type{border:2px solid #c8773b;padding:0 1rem;border-radius:8px}.cover{margin:1rem 0}.cover svg{width:100%;height:auto}.cover-narrow{display:none}@media(max-width:560px){.cover-narrow{display:block}.cover-narrow+.cover-wide{display:none}}</style>
 </head><body>
 <h1>${title}</h1>
 <p>產生時間：${esc(formatGeneratedAt(opts.generatedAt))}</p>
-${opts.coverSvg ? `<figure class="cover">${opts.coverSvg}</figure>` : ''}
+${opts.coverSvgPortrait ? `<figure class="cover cover-narrow">${opts.coverSvgPortrait}</figure>` : ''}${opts.coverSvg ? `<figure class="cover cover-wide">${opts.coverSvg}</figure>` : ''}
 ${body}
 </body></html>
 `;

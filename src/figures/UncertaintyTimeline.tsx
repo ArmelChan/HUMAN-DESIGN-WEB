@@ -30,6 +30,7 @@ export function UncertaintyTimeline({ samples, markerIndex, caption }: { samples
 
   return (
     <figure className="timeline-wrap" data-figure="uncertainty-timeline">
+      <p className="muted small scroll-hint">圖表較寬，可左右滑動查看。</p>
       <div className="timeline-scroll" tabIndex={0} role="region" aria-label="時間軸（窄屏幕可左右捲動）">
         <svg
           viewBox={`0 0 ${width} ${height}`}
@@ -76,7 +77,7 @@ export function UncertaintyTimeline({ samples, markerIndex, caption }: { samples
         </svg>
       </div>
       <figcaption>
-        <p className="muted small">{caption}。灰階交替的色塊代表不同的值；標示「輸入時刻」的直線是你輸入的時間。只列出在範圍內會改變的啟動點，另有 {tl.stableActivations} 個不變。</p>
+        <p className="muted small">{caption}。深淺交替的色塊代表不同的值{tl.markerIndex === null ? '' : '；標示「輸入時刻」的直線是你輸入的時間'}。只列出在範圍內會改變的啟動點，另有 {tl.stableActivations} 個不變。</p>
         <details className="more">
           <summary>時間軸的文字版</summary>
           <ul>

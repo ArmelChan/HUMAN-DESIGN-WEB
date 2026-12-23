@@ -10,7 +10,7 @@
 | B | 排圖流程圖 | `src/figures/ChartingFlow.tsx` | 本站計算步驟（88°、302°、5.625° 與程式常數一致） | `#/chart`「計算流程」 | 無 | `figure-charting-flow` | 已查核無第三方素材 |
 | C | 九大中心小圖與中心總覽（可重用元件） | `src/figures/CenterGlyph.tsx`、`src/lib/staticBodygraph.ts` | 自繪幾何 `src/data/geometry.ts` | `#/centers` 總覽、報告「體系解釋」段 | 報告中依使用者排圖上色 | `figure-center-glyph` | 待確認（依附 BodyGraph 配置的權利） |
 | D | 出生時間不確定性時間軸 | `src/figures/UncertaintyTimeline.tsx`、`src/lib/timeline.ts` | 對輸入時刻前後逐點重新排圖 | `#/chart` 約略時間與只知道日期的結果 | 有（只在瀏覽器中） | `figure-uncertainty-timeline` | 已查核無第三方素材 |
-| E | 個人報告封面（資料驅動模板） | `src/lib/reportCover.ts`、`src/figures/ReportCover.tsx` | 排圖結果（類型、權威、人生角色、定義、中心、閘門） | `#/chart` 報告頂端、匯出的 HTML | 有（只在瀏覽器中與使用者自行匯出的檔案） | `figure-report-cover` | 待確認（含 BodyGraph） |
+| E | 個人報告封面（資料驅動模板；橫向 800×460，窄螢幕用直向 400×640，兩者資料相同） | `src/lib/reportCover.ts`、`src/figures/ReportCover.tsx` | 排圖結果（類型、權威、人生角色、定義、中心、閘門） | `#/chart` 報告頂端、匯出的 HTML | 有（只在瀏覽器中與使用者自行匯出的檔案） | `figure-report-cover` | 待確認（含 BodyGraph） |
 
 共用：`src/lib/bodygraphDraw.ts`（互動 BodyGraph 與靜態圖共用的通道路徑與閘門位置）、`src/figures/LazyMount.tsx`（非首屏圖延遲掛載）。
 

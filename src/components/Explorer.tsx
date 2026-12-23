@@ -24,7 +24,7 @@ interface Props {
 }
 
 function selectionText(sel: Selection): string {
-  if (!sel) return '尚未選取';
+  if (!sel) return '點按圖中部位看說明';
   if (sel.kind === 'center') return CENTERS[sel.id].name;
   if (sel.kind === 'channel') return `通道 ${getChannel(sel.id)!.id}`;
   return `閘門 ${sel.n}（${getGate(sel.n)!.iChing}）`;
@@ -112,7 +112,13 @@ export function Explorer({
         <div className="graph-head">
           <span className="mode-label">{modeLabel}</span>
           <span className="current" role="status" aria-live="polite">
-            已選取：<strong>{selectionText(selection)}</strong>
+            {selection ? (
+              <>
+                已選取：<strong>{selectionText(selection)}</strong>
+              </>
+            ) : (
+              '未選取部位'
+            )}
           </span>
           <button type="button" className="btn btn-quiet zoom-toggle" aria-pressed={zoomed} onClick={() => setZoomed((z) => !z)}>
             {zoomed ? '縮回整張圖' : '放大圖像'}

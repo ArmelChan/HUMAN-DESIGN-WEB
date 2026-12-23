@@ -83,7 +83,7 @@ function renderPage(route: Route): { title: string; node: ReactNode } {
     case 'terms':
       return { title: '使用條款', node: <TermsPage /> };
     case 'privacy':
-      return { title: '隱私聲明', node: <PrivacyPage /> };
+      return { title: '私隱聲明', node: <PrivacyPage /> };
     case 'copyright':
       return { title: '版權與使用指引', node: <CopyrightPage /> };
     case 'ask':
@@ -109,7 +109,7 @@ function renderPage(route: Route): { title: string; node: ReactNode } {
     case 'sources':
       return { title: '來源與編輯註記', node: <SourcesPage /> };
     default:
-      return { title: '找不到頁面', node: <NotFoundBlock what="這個頁面" /> };
+      return { title: '找不到頁面', node: <div className="page"><NotFoundBlock what="這個頁面" /></div> };
   }
 }
 
@@ -183,7 +183,7 @@ export function App() {
         <p>{DISCLAIMER}</p>
         <nav aria-label="條款與政策" className="footer-links">
           <a href="#/terms">使用條款</a>
-          <a href="#/privacy">隱私聲明</a>
+          <a href="#/privacy">私隱聲明</a>
           <a href="#/copyright">版權與使用指引</a>
           <a href="#/sources">來源與第三方授權</a>
           <a href="#/verification">計算驗證</a>

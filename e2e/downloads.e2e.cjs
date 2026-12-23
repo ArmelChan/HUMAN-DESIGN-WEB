@@ -150,6 +150,34 @@ const statusText = (page) => page.locator('.export [role=status]').innerText();
     await openExport(page);
     const [dl] = await Promise.all([page.waitForEvent('download'), page.click('#export-download')]);
     check('一般主機：瀏覽器下載', dl.suggestedFilename() === 'human-design-report.html');
+
+    // 下載的檔案在手機與電腦打開時，各顯示一張可讀的封面
+    const saved = require('fs').readFileSync(await dl.path(), 'utf8');
+    for (const [name, width, layout] of [['手機', 390, 'portrait'], ['電腦', 1280, null]]) {
+      const v = await browser.newPage({ viewport: { width, height: 844 } });
+      await v.setContent(saved);
+      const shown = await v.$$eval('svg[data-figure="report-cover"]', (els) => els.filter((e) => e.getBoundingClientRect().width > 0).map((e) => e.getAttribute('data-layout')));
+      check(`下載的報告在${name}打開：只顯示一張封面，版式正確，無水平捲動`, shown.length === 1 && shown[0] === layout && (await v.evaluate(() => document.documentElement.scrollWidth <= innerWidth)), JSON.stringify(shown));
+      await v.close();
+    }
+    await ctx.close();
+  }
+
+  // 8. 瀏覽器拒絕建立檔案：說明失敗並指出另一個方法，按鈕可以再按，不會停在「正在準備下載」
+  {
+    const ctx = await browser.newContext({ acceptDownloads: true });
+    const page = await ctx.newPage();
+    await openExport(page);
+    await page.evaluate(() => {
+      URL.createObjectURL = () => {
+        throw new Error('blocked');
+      };
+    });
+    await page.click('#export-download');
+    await page.waitForFunction(() => !document.querySelector('.export [role=status]').textContent.includes('正在準備'), null, { timeout: 5000 }).catch(() => {});
+    const text = await statusText(page);
+    check('下載失敗：說明沒有完成並建議複製純文字', text.includes('下載沒有完成') && text.includes('複製純文字'), text);
+    check('下載失敗：下載與複製按鈕都可以再按', (await page.locator('#export-download').isEnabled()) && (await page.locator('#export-copy').isEnabled()));
     await ctx.close();
   }
 
