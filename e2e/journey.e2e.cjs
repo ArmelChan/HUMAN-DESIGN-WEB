@@ -186,6 +186,25 @@ async function generate(page, { tap = false } = {}) {
         });
         check(`${tag} 點按${name}：選中的部位沒有被說明抽屜蓋住`, r.top >= 0 && r.bottom <= r.sheetTop, JSON.stringify(r));
       }
+      // 較慢的手機：另開一頁並放慢 CPU，首次點按時抽屜由收合變展開，選中的部位仍要露出
+      const slow = await ctx.newPage();
+      await slow.goto(BASE + '#/chart');
+      await generate(slow, { tap: true });
+      await slow.evaluate(() => document.querySelector('#result-graph').scrollIntoView({ behavior: 'instant' }));
+      const cdp = await ctx.newCDPSession(slow);
+      await cdp.send('Emulation.setCPUThrottlingRate', { rate: 6 });
+      await slow.locator('#result g.bg-center[aria-label^="薦骨中心"] .center-shape').tap();
+      const revealed = await slow
+        .waitForFunction(() => {
+          const el = document.querySelector('#result .bodygraph .is-selected');
+          const sheet = document.querySelector('#result .explorer-panel:not(.is-collapsed)');
+          if (!el || !sheet) return false;
+          const r = el.getBoundingClientRect();
+          return r.top >= 0 && r.bottom <= sheet.getBoundingClientRect().top;
+        }, null, { timeout: 4000 })
+        .then(() => true, () => false);
+      check(`${tag} 較慢的裝置點按薦骨中心：選中的部位沒有被說明抽屜蓋住`, revealed);
+      await slow.close();
       await p.locator('#result .zoom-toggle').tap();
       await p.waitForTimeout(250);
       const z = await p.evaluate(() => {

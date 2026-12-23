@@ -69,6 +69,7 @@ export function Explorer({
   const panelRef = useRef<HTMLDivElement>(null);
   const rootRef = useRef<HTMLDivElement>(null);
   const first = useRef(true);
+  const revealPending = useRef(false);
   // 手機版的說明面板是貼在畫面底部的抽屜，可收合以看清整張圖。
   const [sheetOpen, setSheetOpen] = useState(selection !== null);
   // 手機上整張圖只有約 280px 寬，閘門數字很小；放大後可左右拖動查看。
@@ -81,18 +82,17 @@ export function Explorer({
       return;
     }
     panelRef.current?.scrollTo({ top: 0 });
+    revealPending.current = selection !== null;
     setSheetOpen(true);
-    if (!selection) return;
-    // 等抽屜展開、版面更新後再量位置
-    let raf2 = 0;
-    const raf1 = requestAnimationFrame(() => {
-      raf2 = requestAnimationFrame(() => rootRef.current && revealSelected(rootRef.current));
-    });
-    return () => {
-      cancelAnimationFrame(raf1);
-      cancelAnimationFrame(raf2);
-    };
   }, [selection]);
+
+  // 抽屜確實展開後才量位置。用固定影格數等待的話，較慢的手機會在抽屜仍收合時量，
+  // 誤以為沒有遮住，之後選中的部位便一直被抽屜蓋着。
+  useEffect(() => {
+    if (!revealPending.current || !sheetOpen) return;
+    revealPending.current = false;
+    if (rootRef.current) revealSelected(rootRef.current);
+  }, [selection, sheetOpen]);
 
   // 放大或縮回後，選中的部位位置會改變，重新把它帶到可見範圍。
   const zoomFirst = useRef(true);
