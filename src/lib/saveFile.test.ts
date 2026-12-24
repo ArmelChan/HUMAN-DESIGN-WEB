@@ -27,6 +27,13 @@ describe('報告存檔', () => {
     expect(fallback).toHaveBeenCalledWith('a.html', HTML, 'text/html');
   });
 
+  it('瀏覽器拒絕建立檔案時回報失敗，不拋出錯誤（否則介面會停在「正在準備下載」）', async () => {
+    const blocked = () => {
+      throw new Error('blocked');
+    };
+    await expect(saveFile('a.html', 'x', 'text/html', null, blocked)).resolves.toBe('failed');
+  });
+
   it('平台拒絕時依錯誤代碼處理，不自動重試，也不改用其他格式', async () => {
     let n = 0;
     const ns: PlatformDownloads = {

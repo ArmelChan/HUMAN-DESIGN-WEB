@@ -1976,6 +1976,52 @@ cite {
   border-radius: 0 8px 8px 0;
 }
 
+.ambiguous p {
+  margin: 0 0 0.5rem;
+}
+
+.ambiguous-options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin-bottom: 0.5rem;
+}
+
+.ambiguous-options .btn {
+  flex: 1 1 14rem;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0;
+  text-align: left;
+}
+
+.stale-notice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 1rem;
+  margin: 0.6rem 0 0.9rem;
+  padding: 0.6rem 0.9rem;
+  border-left: 4px solid var(--caution-rule);
+  border-radius: 0 8px 8px 0;
+  background: var(--caution-bg);
+}
+
+.stale-notice p {
+  flex: 1 1 16rem;
+  margin: 0;
+  font-weight: 700;
+}
+
+.export-subject {
+  color: var(--ink-2);
+}
+
+.export-stale {
+  display: block;
+  color: var(--error-ink);
+}
+
 .form-error-title {
   margin: 0;
   font-weight: 700;
@@ -2341,6 +2387,18 @@ table.act-table {
   min-width: 0;
 }
 
+.act-table th[scope='row'] {
+  white-space: nowrap;
+}
+
+/* 手機上表格內的閘門連結只有 19px 高，擴大可點按的範圍。 */
+.act-table td a,
+.act-table td .inline-link {
+  display: inline-block;
+  padding: 0.3rem 0.4rem;
+  margin: -0.3rem -0.4rem;
+}
+
 .act-personality {
   border-top: 4px solid var(--line-on);
 }
@@ -2585,10 +2643,22 @@ fieldset {
   background: var(--surface);
 }
 
+/* legend 預設會騎在卡片的上框線上，多行問題會一半在框外；浮動後就會留在卡片內。 */
 .reflect-item legend {
+  float: left;
+  width: 100%;
   font-weight: 700;
-  padding: 0 0.3rem;
+  padding: 0;
   line-height: 1.6;
+}
+
+.reflect-item legend + * {
+  clear: both;
+}
+
+.reflect-ask {
+  flex: 1 0 100%;
+  color: var(--ink-2);
 }
 
 .reflect-answers {
@@ -2949,6 +3019,13 @@ table.registry {
   height: auto;
 }
 
+.glyph-key {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  white-space: nowrap;
+}
+
 .glyph-legend {
   display: flex;
   flex-wrap: wrap;
@@ -3041,15 +3118,31 @@ table.registry {
   border-radius: var(--radius);
 }
 
+.scroll-hint {
+  display: none;
+  margin: 0 0 0.3rem;
+}
+
+@media (max-width: 640px) {
+  .scroll-hint {
+    display: block;
+  }
+}
+
 .report-cover {
   margin: 0.5rem 0 1rem;
 }
+
 
 .cover-frame svg {
   display: block;
   width: 100%;
   height: auto;
   aspect-ratio: 800 / 460;
+}
+
+.cover-frame.is-portrait svg {
+  aspect-ratio: 400 / 640;
 }
 
 /* ---------- 匯出：提示與手動複製 ---------- */

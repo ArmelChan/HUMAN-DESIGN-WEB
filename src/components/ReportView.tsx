@@ -8,7 +8,7 @@ import type { Report } from '../lib/report';
 import { ANSWER_LABEL, BIRTH_DATA_WARNING, USAGE_NOTE, reportToHtml, reportToText, type ReflectionAnswer, type ReflectionEntry } from '../lib/exportReport';
 import type { Provenance } from '../lib/chart';
 import type { Selection } from '../lib/selection';
-import { coverSvg, type CoverModel } from '../lib/reportCover';
+import { coverSvg, coverSvgPortrait, type CoverModel } from '../lib/reportCover';
 import { SAVE_MESSAGE, platformDownloads, saveFile } from '../lib/saveFile';
 import { copyText } from '../lib/clipboard';
 import { ReportCover } from '../figures/ReportCover';
@@ -22,6 +22,8 @@ interface Props {
   provenance: Provenance | null;
   birthSummary: string;
   cover: CoverModel;
+  /** 出生資料在產生結果之後改動過，這份報告仍是舊的。 */
+  stale: boolean;
 }
 
 const SECTIONS = [
@@ -36,7 +38,7 @@ const SECTIONS = [
 
 const EMPTY_ENTRY: ReflectionEntry = { answer: null, example: '', counterExample: '' };
 
-export function ReportView({ report, reflection, onReflection, onSelect, provenance, birthSummary, cover }: Props) {
+export function ReportView({ report, reflection, onReflection, onSelect, provenance, birthSummary, cover, stale }: Props) {
   const areas: ReflectionArea[] = ['emotion', 'relationship', 'work', 'direction'];
   const answered = report.reflection.filter((p) => reflection[p.id]?.answer).length;
   const disagreed = report.reflection.filter((p) => reflection[p.id]?.answer === 'disagree').length;
@@ -106,7 +108,7 @@ export function ReportView({ report, reflection, onReflection, onSelect, provena
           3. 自我觀察與反思 <LayerTag layer="editorial" />
         </h3>
         <p className="muted">
-          這些問題不計分、不是心理量表，也不會得出任何判定。你可以選擇「符合」「不符合」或「不確定」，並記下例子或反例。你的回應不會改變計算結果，也不會讓報告變得更「準」。
+          這些問題不計分、不是心理量表，也不會得出任何判定，可以只答你想答的。選了「符合」「不符合」或「不確定」之後，可以再記下例子或反例。你的回應不會改變計算結果，也不會讓報告變得更「準」。
         </p>
         <p className="muted small" role="status" aria-live="polite">
           已回應 {answered}／{report.reflection.length} 題
@@ -119,11 +121,16 @@ export function ReportView({ report, reflection, onReflection, onSelect, provena
               .filter((p) => p.area === area)
               .map((p) => {
                 const e = reflection[p.id] ?? EMPTY_ENTRY;
+                // 回應之後才顯示筆記欄；已有筆記的題目一律顯示，不會把寫過的內容藏起來。
+                const showNotes = Boolean(e.answer || e.example || e.counterExample);
                 return (
                   <fieldset key={p.id} className="reflect-item">
                     <legend>{p.text}</legend>
                     <p className="muted small">依據：{p.basis}</p>
-                    <div className="reflect-answers" role="radiogroup" aria-label="這題是否符合你的經驗">
+                    <div className="reflect-answers" role="radiogroup" aria-label="這題貼近你的經驗嗎？">
+                      <span className="reflect-ask small" aria-hidden="true">
+                        這題貼近你的經驗嗎？
+                      </span>
                       {(Object.keys(ANSWER_LABEL) as ReflectionAnswer[]).map((a) => (
                         <label key={a} className="radio-pill">
                           <input
@@ -136,14 +143,18 @@ export function ReportView({ report, reflection, onReflection, onSelect, provena
                         </label>
                       ))}
                     </div>
-                    <label className="note">
-                      例子
-                      <textarea rows={2} value={e.example} onChange={(ev) => onReflection(p.id, { ...e, example: ev.target.value })} />
-                    </label>
-                    <label className="note">
-                      反例
-                      <textarea rows={2} value={e.counterExample} onChange={(ev) => onReflection(p.id, { ...e, counterExample: ev.target.value })} />
-                    </label>
+                    {showNotes && (
+                      <div className="reflect-notes">
+                        <label className="note">
+                          例子（可選）
+                          <textarea rows={2} value={e.example} onChange={(ev) => onReflection(p.id, { ...e, example: ev.target.value })} />
+                        </label>
+                        <label className="note">
+                          反例（可選）
+                          <textarea rows={2} value={e.counterExample} onChange={(ev) => onReflection(p.id, { ...e, counterExample: ev.target.value })} />
+                        </label>
+                      </div>
+                    )}
                   </fieldset>
                 );
               })}
@@ -232,7 +243,7 @@ export function ReportView({ report, reflection, onReflection, onSelect, provena
         </p>
       </section>
 
-      <ExportPanel report={report} reflection={reflection} provenance={provenance} birthSummary={birthSummary} cover={cover} />
+      <ExportPanel report={report} reflection={reflection} provenance={provenance} birthSummary={birthSummary} cover={cover} stale={stale} />
     </section>
   );
 }
@@ -243,26 +254,32 @@ function ExportPanel({
   provenance,
   birthSummary,
   cover,
+  stale,
 }: {
   report: Report;
   reflection: Record<string, ReflectionEntry>;
   provenance: Provenance | null;
   birthSummary: string;
   cover: CoverModel;
+  stale: boolean;
 }) {
   const [title, setTitle] = useState('');
   const [includeReflection, setIncludeReflection] = useState(false);
   const [confirmed, setConfirmed] = useState(false);
   const [status, setStatus] = useState('');
-  const opts = () => ({
-    title,
-    includeReflection,
-    reflection,
-    provenance,
-    birthSummary,
-    generatedAt: new Date(),
-    coverSvg: coverSvg({ ...cover, title: title.trim() || cover.title }),
-  });
+  const opts = () => {
+    const titled = { ...cover, title: title.trim() || cover.title };
+    return {
+      title,
+      includeReflection,
+      reflection,
+      provenance,
+      birthSummary,
+      generatedAt: new Date(),
+      coverSvg: coverSvg(titled),
+      coverSvgPortrait: coverSvgPortrait(titled),
+    };
+  };
 
   const [canSave, setCanSave] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -292,10 +309,15 @@ function ExportPanel({
   const download = async () => {
     setSaving(true);
     setStatus('正在準備下載…');
-    const outcome = await saveFile('human-design-report.html', reportToHtml(report, opts()), 'text/html;charset=utf-8');
-    if (outcome === 'unavailable') setCanSave(false);
-    setStatus(SAVE_MESSAGE[outcome]);
-    setSaving(false);
+    try {
+      const outcome = await saveFile('human-design-report.html', reportToHtml(report, opts()), 'text/html;charset=utf-8');
+      if (outcome === 'unavailable') setCanSave(false);
+      setStatus(SAVE_MESSAGE[outcome]);
+    } catch {
+      setStatus(SAVE_MESSAGE.failed);
+    } finally {
+      setSaving(false);
+    }
   };
   const copy = async () => {
     const outcome = await copyText(reportToText(report, opts()));
@@ -313,7 +335,11 @@ function ExportPanel({
     <section className="report-part export" aria-labelledby="export-h">
       <h3 id="export-h">下載或複製報告</h3>
       <p className="callout callout-caution export-warning">
-        {BIRTH_DATA_WARNING}匯出的檔案會保留報告開頭與結尾的聲明、計算限制、驗證狀態、來源與使用範圍。
+        {BIRTH_DATA_WARNING}匯出的檔案會保留聲明、計算限制、來源與使用範圍。
+      </p>
+      <p className="export-subject small">
+        將匯出這份報告：{birthSummary.replace(/^出生資料：/, '')}
+        {stale && <strong className="export-stale">你之後改動過出生資料；如要匯出新資料的報告，請先回到上方重新產生。</strong>}
       </p>
       <label className="field">
         報告標題（可選，只出現在檔首，不影響內容）

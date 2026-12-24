@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useMemo, useState, type FormEvent } from 'react';
+import { Fragment, useEffect, useLayoutEffect, useMemo, useState, type FormEvent } from 'react';
 import { Explorer } from '../components/Explorer';
 import { ActiveElements, revealGraph, scrollInstantly } from '../components/ActiveElements';
 import { ConsentPanel } from '../components/ConsentPanel';
@@ -11,10 +11,9 @@ import { computeChart, sensitivity, type Chart, type SensitivityReport } from '.
 import { computeDayRange, type DayRangeResult } from '../lib/dayRange';
 import { buildReport, isMinorOn, type Report } from '../lib/report';
 import { BODY_LABEL, NODE_MODE_LABEL, type BodyId } from '../lib/ephemeris';
-import { COMMON_ZONES, allTimeZones, formatOffset, localToUtc, localToUtcFixed, zoneLabel, type Conversion, type LocalDateTime } from '../lib/timezone';
+import { COMMON_ZONES, allTimeZones, formatOffset, localToUtc, localToUtcFixed, parseOffset, zoneLabel, type Conversion, type LocalDateTime } from '../lib/timezone';
 import {
   STORAGE_KEYS,
-
   browserStore,
   clearAll,
   makeRecord,
@@ -59,6 +58,8 @@ interface FormState {
 
 const EMPTY: FormState = { date: '', time: '', mode: 'exact', uncertainty: 30, zoneMode: 'zone', tz: 'Asia/Hong_Kong', offset: '+08:00' };
 
+const OFFSET_PROBLEM = '時差格式不正確，請輸入像 +08:00 或 -05:00 的格式。';
+
 type FieldKey = 'date' | 'time' | 'offset' | 'terms';
 type FieldErrors = Partial<Record<FieldKey, string>>;
 
@@ -77,11 +78,12 @@ function validateForm(form: FormState, needsTerms: boolean): FieldErrors {
   if (!form.date) {
     e.date = '請輸入完整的出生日期（年、月、日都要填）。';
   } else {
-    const year = Number(form.date.slice(0, 4));
+    // 年份可能多於四位（例如誤打成 19900），要取整個年份來檢查
+    const year = Number(form.date.split('-')[0]);
     if (!(year >= 1900 && year <= 2100)) e.date = '目前只支援 1900 至 2100 年的出生日期。';
   }
   if (form.mode !== 'dateOnly' && !form.time) e.time = '請輸入出生時間；如果不知道，請改選「只知道日期」。';
-  if (form.zoneMode === 'offset' && parseOffset(form.offset) === null) e.offset = '時差格式不正確，請輸入像 +08:00 或 -05:00 的格式。';
+  if (form.zoneMode === 'offset' && parseOffset(form.offset) === null) e.offset = OFFSET_PROBLEM;
   if (needsTerms) e.terms = '請閱讀使用條款，並勾選「我已閱讀並同意使用條款」。';
   return e;
 }
@@ -118,20 +120,20 @@ const DEFINITION_LABEL: Record<DefinitionKind, string> = {
   quadrupleSplit: '四分人',
 };
 
-function parseOffset(s: string): number | null {
-  const m = s.trim().match(/^([+-−])?(\d{1,2})(?::?(\d{2}))?$/);
-  if (!m) return null;
-  const sign = m[1] === '-' || m[1] === '−' ? -1 : 1;
-  const h = Number(m[2]);
-  const min = Number(m[3] ?? 0);
-  if (h > 14 || min > 59) return null;
-  return sign * (h * 60 + min);
-}
-
 const utcText = (d: Date) => `${d.toISOString().slice(0, 16).replace('T', ' ')} UTC`;
 const pad = (n: number) => String(n).padStart(2, '0');
 
-type Result =
+/** 會影響計算結果的輸入。與產生結果時的值不同，就代表畫面上的結果已經過時。 */
+function inputKey(form: FormState): string {
+  const time = form.mode === 'dateOnly' ? '' : form.time;
+  const range = form.mode === 'approx' ? form.uncertainty : 0;
+  const zone = form.zoneMode === 'zone' ? form.tz : `offset:${parseOffset(form.offset)}`;
+  return [form.date, form.mode, time, range, zone].join('|');
+}
+
+type AmbiguousChoice = { options: Extract<Conversion, { kind: 'ambiguous' }>['options']; local: LocalDateTime };
+
+type Result = { inputKey: string } & (
   | {
       kind: 'chart';
       chart: Chart;
@@ -142,7 +144,8 @@ type Result =
       offsetMinutes: number;
       report: Report;
     }
-  | { kind: 'day'; day: DayRangeResult; zoneText: string; report: Report };
+  | { kind: 'day'; day: DayRangeResult; zoneText: string; report: Report }
+);
 
 /**
  * 同一分頁內離開排圖頁（例如點按結果中的連結或導覽列）再返回時，還原表單、結果與選取。
@@ -188,7 +191,7 @@ function writeJson(key: string, value: unknown) {
 function convertForm(form: FormState): { conv: Conversion | null; local: LocalDateTime | null; problem: string | null } {
   // 時差格式錯誤時，不必等日期與時間填完才提示。
   if (form.zoneMode === 'offset' && parseOffset(form.offset) === null)
-    return { conv: null, local: null, problem: '時差格式不正確，請輸入像 +08:00 或 -05:00 的格式。' };
+    return { conv: null, local: null, problem: OFFSET_PROBLEM };
   if (!form.date) return { conv: null, local: null, problem: null };
   if (form.mode !== 'dateOnly' && !form.time) return { conv: null, local: null, problem: null };
   const [year, month, day] = form.date.split('-').map(Number);
@@ -196,7 +199,7 @@ function convertForm(form: FormState): { conv: Conversion | null; local: LocalDa
   const local = { year, month, day, hour, minute };
   if (form.zoneMode === 'zone') return { conv: localToUtc(local, form.tz), local, problem: null };
   const off = parseOffset(form.offset);
-  if (off === null) return { conv: null, local, problem: '時差格式不正確，請輸入像 +08:00 或 -05:00 的格式。' };
+  if (off === null) return { conv: null, local, problem: OFFSET_PROBLEM };
   return { conv: localToUtcFixed(local, off), local, problem: null };
 }
 
@@ -221,14 +224,19 @@ export function ChartPage() {
   const [error, setError] = useState('');
   // 第一次按下「產生」之後才顯示欄位錯誤；之後隨輸入即時更新，修正後自動消失。
   const [attempted, setAttempted] = useState(false);
-  const [ambiguous, setAmbiguous] = useState<Extract<Conversion, { kind: 'ambiguous' }> | null>(null);
+  const [ambiguous, setAmbiguous] = useState<AmbiguousChoice | null>(null);
   const [result, setResult] = useState<Result | null>(restored?.result ?? null);
   const [selection, setSelection] = useState<Selection>(restored?.selection ?? null);
   const [showAllZones, setShowAllZones] = useState(false);
   const [clearStatus, setClearStatus] = useState('');
 
   const zones = useMemo(() => (showAllZones ? allTimeZones() : []), [showAllZones]);
-  const set = <K extends keyof FormState>(k: K, v: FormState[K]) => setForm((f) => ({ ...f, [k]: v }));
+  // 改動任何一項輸入後，上一次送出時的錯誤與「出現兩次」的選項都不再適用，必須一併清除。
+  const set = <K extends keyof FormState>(k: K, v: FormState[K]) => {
+    setForm((f) => ({ ...f, [k]: v }));
+    setAmbiguous(null);
+    setError('');
+  };
   const preview = useMemo(() => convertForm(form), [form]);
 
   // 本機保存：勾選時寫入，取消勾選時立即刪除。
@@ -274,6 +282,7 @@ export function ChartPage() {
   const fieldErrors = attempted ? validateForm(form, needsTerms) : {};
   const errorKeys = FIELD_ORDER.filter((k) => fieldErrors[k]);
   const futureDate = isFutureDate(form.date, new Date());
+  const stale = result !== null && result.inputKey !== inputKey(form);
 
   const runChart = (utc: Date, offsetMinutes: number, local: LocalDateTime) => {
     const chart = computeChart(utc, 'osculating');
@@ -288,7 +297,7 @@ export function ChartPage() {
       form.mode === 'approx' && sens
         ? buildReport({ mode: 'approx', chart, uncertaintyMinutes: form.uncertainty, sensitivity: sens }, { subjectIsMinor: minor })
         : buildReport({ mode: 'exact', chart }, { subjectIsMinor: minor });
-    setResult({ kind: 'chart', chart, meanChart: computeChart(utc, 'mean'), sensitivity: sens, local, zoneText, offsetMinutes, report });
+    setResult({ kind: 'chart', inputKey: inputKey(form), chart, meanChart: computeChart(utc, 'mean'), sensitivity: sens, local, zoneText, offsetMinutes, report });
     finish();
   };
 
@@ -327,14 +336,14 @@ export function ChartPage() {
         }
         const off = form.zoneMode === 'offset' ? parseOffset(form.offset)! : undefined;
         const day = computeDayRange(form.date, form.tz, off);
-        setResult({ kind: 'day', day, zoneText, report: buildReport({ mode: 'dateOnly', day }, { subjectIsMinor: minor }) });
+        setResult({ kind: 'day', inputKey: inputKey(form), day, zoneText: off === undefined ? zoneText : `自訂時差 ${formatOffset(off)}`, report: buildReport({ mode: 'dateOnly', day }, { subjectIsMinor: minor }) });
         finish();
         return;
       }
       if (conv.kind === 'invalid') setError(conv.reason);
       else if (conv.kind === 'nonexistent')
         setError('這個時刻在該時區不存在（夏令時間開始時，時鐘會直接跳過一段時間）。請確認出生時間，或改用「自訂時差」輸入當時的時差。');
-      else if (conv.kind === 'ambiguous') setAmbiguous(conv);
+      else if (conv.kind === 'ambiguous') setAmbiguous({ options: conv.options, local: preview.local! });
       else runChart(conv.utc, conv.offsetMinutes, preview.local!);
     } catch (err) {
       setError(`計算時發生錯誤：${err instanceof Error ? err.message : String(err)}`);
@@ -352,6 +361,7 @@ export function ChartPage() {
     setLocalSave(false);
     setSelection(null);
     setAttempted(false);
+    setAmbiguous(null);
     setError('');
     setClearStatus(removed.length ? `已刪除這部裝置上的 ${removed.length} 項本站資料，並清空目前畫面。` : '這部裝置上沒有本站保存的資料；目前畫面已清空。');
     window.scrollTo(0, 0);
@@ -413,45 +423,48 @@ export function ChartPage() {
 
         <fieldset className="zone-field">
           <legend>出生時間的準確程度</legend>
+          {/* 時間欄位緊接在所選的選項之下，避免看起來屬於最後一個「只知道日期」。 */}
           {(Object.keys(MODE_LABEL) as TimeMode[]).map((m) => (
-            <label key={m} className="radio">
-              <input type="radio" name="timeMode" checked={form.mode === m} onChange={() => set('mode', m)} />
-              {MODE_LABEL[m]}
-            </label>
-          ))}
-          {form.mode !== 'dateOnly' && (
-            <div className="form-grid indent">
-              <label>
-                出生時間（出生地當地時間）
-                <input
-                  id="birth-time"
-                  type="time"
-                  value={form.time}
-                  onChange={(e) => set('time', e.target.value)}
-                  aria-invalid={fieldErrors.time ? true : undefined}
-                  aria-describedby={fieldErrors.time ? 'birth-time-error' : undefined}
-                />
-                <FieldError id="birth-time-error" text={fieldErrors.time} />
+            <Fragment key={m}>
+              <label className="radio">
+                <input type="radio" name="timeMode" checked={form.mode === m} onChange={() => set('mode', m)} />
+                {MODE_LABEL[m]}
               </label>
-              {form.mode === 'approx' && (
-                <label>
-                  可能的誤差
-                  <select id="uncertainty" value={form.uncertainty} onChange={(e) => set('uncertainty', Number(e.target.value))}>
-                    {UNCERTAINTY.map((u) => (
-                      <option key={u} value={u}>
-                        ±{u} 分鐘
-                      </option>
-                    ))}
-                  </select>
-                </label>
+              {form.mode === m && m !== 'dateOnly' && (
+                <div className="form-grid indent">
+                  <label>
+                    出生時間（出生地當地時間）
+                    <input
+                      id="birth-time"
+                      type="time"
+                      value={form.time}
+                      onChange={(e) => set('time', e.target.value)}
+                      aria-invalid={fieldErrors.time ? true : undefined}
+                      aria-describedby={fieldErrors.time ? 'birth-time-error' : undefined}
+                    />
+                    <FieldError id="birth-time-error" text={fieldErrors.time} />
+                  </label>
+                  {m === 'approx' && (
+                    <label>
+                      可能的誤差
+                      <select id="uncertainty" value={form.uncertainty} onChange={(e) => set('uncertainty', Number(e.target.value))}>
+                        {UNCERTAINTY.map((u) => (
+                          <option key={u} value={u}>
+                            前後 {u} 分鐘
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                  )}
+                </div>
               )}
-            </div>
-          )}
-          {form.mode === 'dateOnly' && (
-            <p className="hint indent">
-              不會以任何預設時間（例如中午）代表你的出生時間。網站會計算這一天當地每 30 分鐘的結果，只顯示全天都相同的部分；會隨時間改變的項目一律標示「無法確定」。
-            </p>
-          )}
+              {form.mode === m && m === 'dateOnly' && (
+                <p className="hint indent">
+                  不會用任何預設時間（例如中午）代替你的出生時間。網站會每隔 30 分鐘計算一次當天的結果，只顯示全天都相同的部分；會隨時間改變的項目一律標示「無法確定」。
+                </p>
+              )}
+            </Fragment>
+          ))}
         </fieldset>
 
         <fieldset className="zone-field">
@@ -466,7 +479,7 @@ export function ChartPage() {
                 <optgroup label="常用">
                   {COMMON_ZONES.map((z) => (
                     <option key={z.tz} value={z.tz}>
-                      {z.label}（{z.tz}）
+                      {z.label}
                     </option>
                   ))}
                 </optgroup>
@@ -560,14 +573,18 @@ export function ChartPage() {
 
         {ambiguous && (
           <div className="ambiguous" role="alert">
-            <p>這個當地時間在該時區出現了兩次（夏令時間結束時，時鐘會倒回一小時）。請選擇出生時使用的時差：</p>
-            <div className="pill-row">
-              {ambiguous.options.map((o) => (
-                <button key={o.offsetMinutes} type="button" className="btn btn-quiet" onClick={() => runChart(o.utc, o.offsetMinutes, preview.local!)}>
-                  {formatOffset(o.offsetMinutes)}（{utcText(o.utc)}）
+            <p>
+              當天時鐘曾經倒回（通常是夏令時間結束），所以 {pad(ambiguous.local.hour)}:{pad(ambiguous.local.minute)} 在當地出現了兩次。請選擇出生的那一次：
+            </p>
+            <div className="ambiguous-options">
+              {ambiguous.options.map((o, i) => (
+                <button key={o.offsetMinutes} type="button" className="btn btn-quiet" onClick={() => runChart(o.utc, o.offsetMinutes, ambiguous.local)}>
+                  <span>{i === 0 ? '第一次：時鐘倒回之前' : '第二次：時鐘倒回之後'}</span>
+                  <span className="small">時差 {formatOffset(o.offsetMinutes)}</span>
                 </button>
               ))}
             </div>
+            <p className="muted small">不確定是哪一次？可以兩次都看一遍；結果不同的項目請保留判斷。</p>
           </div>
         )}
 
@@ -579,10 +596,10 @@ export function ChartPage() {
       </form>
 
       {result?.kind === 'chart' && (
-        <ChartResult result={result} selection={selection} onSelect={setSelection} reflection={reflection} onReflection={(id, e) => setReflection((r) => ({ ...r, [id]: e }))} />
+        <ChartResult result={result} selection={selection} onSelect={setSelection} stale={stale} reflection={reflection} onReflection={(id, e) => setReflection((r) => ({ ...r, [id]: e }))} />
       )}
       {result?.kind === 'day' && (
-        <DayResult result={result} selection={selection} onSelect={setSelection} reflection={reflection} onReflection={(id, e) => setReflection((r) => ({ ...r, [id]: e }))} />
+        <DayResult result={result} selection={selection} onSelect={setSelection} stale={stale} reflection={reflection} onReflection={(id, e) => setReflection((r) => ({ ...r, [id]: e }))} />
       )}
 
       <section className="section" aria-labelledby="flow-fig-h">
@@ -597,7 +614,7 @@ export function ChartPage() {
         <h2 id="data-h">管理你的資料</h2>
         <p>
           目前{localSave ? '已勾選在這部裝置保存：出生資料、反思筆記與條款接受紀錄會保存在這個瀏覽器中。' : '沒有在這部裝置保存任何資料；關閉頁面後就不保留。'}
-          本站不會把這些資料傳送到任何地方，詳見<a href="#/privacy">隱私聲明</a>。
+          本站不會把這些資料傳送到任何地方，詳見<a href="#/privacy">私隱聲明</a>。
         </p>
         <button type="button" className="btn btn-quiet" id="clear-device" onClick={clearDevice}>
           清除這部裝置上的資料
@@ -615,7 +632,8 @@ function UtcPreview({ form, preview }: { form: FormState; preview: ReturnType<ty
   let text = '填好出生日期與時間後，這裡會即時顯示換算成世界標準時間（UTC）的結果，方便你核對時區是否正確。';
   let tone = 'muted';
   const { conv, problem } = preview;
-  const where = form.zoneMode === 'zone' ? zoneLabel(form.tz) : '自訂時差';
+  const customOffset = form.zoneMode === 'offset' ? parseOffset(form.offset) : null;
+  const where = form.zoneMode === 'zone' ? zoneLabel(form.tz) : customOffset === null || form.mode !== 'dateOnly' ? '自訂時差' : `自訂時差 ${formatOffset(customOffset)}`;
   if (problem) {
     text = problem;
     tone = 'warn';
@@ -624,12 +642,12 @@ function UtcPreview({ form, preview }: { form: FormState; preview: ReturnType<ty
       text = `${conv.reason}。`;
       tone = 'warn';
     } else if (form.mode === 'dateOnly') {
-      text = `會計算 ${form.date} 當地 00:00 到 23:30，每 30 分鐘一個時刻（${form.zoneMode === 'zone' ? where : form.offset}）。`;
+      text = `會計算 ${form.date} 當地 00:00 到 23:30，每 30 分鐘一個時刻（${where}）。`;
     } else if (conv.kind === 'nonexistent') {
       text = '這個時刻在該時區不存在（夏令時間開始時被跳過）。請再核對出生時間。';
       tone = 'warn';
     } else if (conv.kind === 'ambiguous') {
-      text = `這個時刻在該時區出現兩次：${conv.options.map((o) => `${formatOffset(o.offsetMinutes)} → ${utcText(o.utc)}`).join('，或 ')}。按「產生」後請選擇其一。`;
+      text = `這個時刻在該時區出現兩次：${conv.options.map((o) => `${formatOffset(o.offsetMinutes)} → ${utcText(o.utc)}`).join('，或 ')}。按「產生圖表與報告」後請選擇其中一次。`;
       tone = 'warn';
     } else {
       text = `${form.date} ${form.time}・${where}・${formatOffset(conv.offsetMinutes)} → ${utcText(conv.utc)}`;
@@ -650,9 +668,27 @@ interface ResultProps<R> {
   onSelect: (s: Selection) => void;
   reflection: Record<string, ReflectionEntry>;
   onReflection: (id: string, e: ReflectionEntry) => void;
+  /** 表單在產生結果之後改動過：畫面上仍是上一次的結果。 */
+  stale: boolean;
 }
 
-function ChartResult({ result, selection, onSelect, reflection, onReflection }: ResultProps<Extract<Result, { kind: 'chart' }>>) {
+/** 改動出生資料而未重新產生時的提示，避免把舊結果當成新資料的結果。 */
+function StaleNotice({ stale }: { stale: boolean }) {
+  return (
+    <div role="status" aria-live="polite">
+      {stale && (
+        <div className="stale-notice">
+          <p>你已改動出生資料，下面仍是改動之前的結果。</p>
+          <button type="submit" form="chart-form" className="btn" id="regenerate">
+            用新資料重新產生
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function ChartResult({ result, selection, onSelect, reflection, onReflection, stale }: ResultProps<Extract<Result, { kind: 'chart' }>>) {
   const { chart, meanChart, local, zoneText, offsetMinutes, report } = result;
   const d = chart.derivation;
   const t = TYPES[d.type];
@@ -680,7 +716,7 @@ function ChartResult({ result, selection, onSelect, reflection, onReflection }: 
     revealGraph();
   };
   const localText = `${local.year}-${pad(local.month)}-${pad(local.day)} ${pad(local.hour)}:${pad(local.minute)}`;
-  const birthSummary = `出生資料：${localText}・${zoneText}・${formatOffset(offsetMinutes)}（${chart.provenance.input?.precision ?? ''}）`;
+  const birthSummary = `出生資料：${localText}・${zoneText}・${formatOffset(offsetMinutes)}・${chart.provenance.input?.precision ?? ''}`;
   const cover = useMemo(
     () =>
       coverFromChart(chart, {
@@ -704,6 +740,7 @@ function ChartResult({ result, selection, onSelect, reflection, onReflection }: 
   return (
     <section id="result" className="section" aria-labelledby="result-h">
       <h2 id="result-h">計算結果</h2>
+      <StaleNotice stale={stale} />
       <p className="chart-banner">依你輸入的出生資料計算・資料只留在這個瀏覽器・尚未與其他排圖軟件逐一比對</p>
       <div className="summary-grid">
         <Summary k="類型" v={<a href="#/types">{t.name}</a>} note={`策略：${t.strategy}`} unsure={result.sensitivity ? !result.sensitivity.typeStable : false} />
@@ -759,15 +796,15 @@ function ChartResult({ result, selection, onSelect, reflection, onReflection }: 
 
       <ActiveElements personal={personal} selection={selection} onSelect={onSelect} />
 
-      <ReportView report={report} reflection={reflection} onReflection={onReflection} onSelect={onSelect} provenance={chart.provenance} birthSummary={birthSummary} cover={cover} />
+      <ReportView report={report} reflection={reflection} onReflection={onReflection} onSelect={onSelect} provenance={chart.provenance} birthSummary={birthSummary} cover={cover} stale={stale} />
 
       {result.sensitivity && (
         <section className="section" aria-labelledby="tl-h">
-          <h3 id="tl-h">出生時間不確定性</h3>
+          <h3 id="tl-h">出生時間誤差的影響</h3>
           <LazyMount minHeight={260} label="正在準備時間軸">
             {() => {
               const { samples, markerIndex } = approxSamples(chart.birthUtc, result.sensitivity!.rangeMinutes);
-              return <UncertaintyTimeline samples={samples} markerIndex={markerIndex} caption={`輸入時刻前後 ±${result.sensitivity!.rangeMinutes} 分鐘內的計算結果`} />;
+              return <UncertaintyTimeline samples={samples} markerIndex={markerIndex} caption={`輸入時刻前後 ${result.sensitivity!.rangeMinutes} 分鐘內的計算結果`} />;
             }}
           </LazyMount>
         </section>
@@ -860,7 +897,7 @@ export function dayPersonalContext(day: DayRangeResult): PersonalContext {
   };
 }
 
-function DayResult({ result, selection, onSelect, reflection, onReflection }: ResultProps<Extract<Result, { kind: 'day' }>>) {
+function DayResult({ result, selection, onSelect, reflection, onReflection, stale }: ResultProps<Extract<Result, { kind: 'day' }>>) {
   const { day, zoneText, report } = result;
   const activeGates = useMemo(() => new Set(day.stableGates.keys()), [day]);
   const centerStates = useMemo(() => {
@@ -870,16 +907,18 @@ function DayResult({ result, selection, onSelect, reflection, onReflection }: Re
   }, [day]);
   const personal = useMemo(() => dayPersonalContext(day), [day]);
   const show = (v: string | null) => v ?? '無法確定';
+  const dayNote = (v: string | null) => (v ? '全天都相同' : '會隨出生時間改變');
   const cover = useMemo(() => coverFromDay(day, { birthLine: `${day.date}（不知道出生時間）・${zoneText}`, generatedAt: new Date() }), [day, zoneText]);
 
   return (
     <section id="result" className="section" aria-labelledby="result-h">
       <h2 id="result-h">只知道日期的結果</h2>
+      <StaleNotice stale={stale} />
       <p className="chart-banner">沒有出生時間・只顯示全天都相同的結果・資料只留在這個瀏覽器</p>
       <div className="summary-grid">
-        <Summary k="類型" v={show(day.type ? TYPES[day.type].name : null)} note="全天相同才顯示" unsure={!day.type} />
-        <Summary k="內在權威" v={show(day.authority ? AUTHORITIES[day.authority].name : null)} note="全天相同才顯示" unsure={!day.authority} />
-        <Summary k="人生角色" v={show(day.profile)} note="全天相同才顯示" unsure={!day.profile} />
+        <Summary k="類型" v={show(day.type ? TYPES[day.type].name : null)} note={dayNote(day.type)} unsure={!day.type} unsureText="" />
+        <Summary k="內在權威" v={show(day.authority ? AUTHORITIES[day.authority].name : null)} note={dayNote(day.authority)} unsure={!day.authority} unsureText="" />
+        <Summary k="人生角色" v={show(day.profile)} note={dayNote(day.profile)} unsure={!day.profile} unsureText="" />
         <Summary k="全天不變的啟動點" v={`${day.stable.length}/26`} note={`會改變：${day.variable.map((v) => `${v.side === 'personality' ? '人格' : '設計'}${BODY_LABEL[v.body]}`).join('、') || '無'}`} unsure={false} />
       </div>
       <ResultActions />
@@ -912,7 +951,7 @@ function DayResult({ result, selection, onSelect, reflection, onReflection }: Re
         <h3 id="tl-day-h">這一天之中的變化</h3>
         <UncertaintyTimeline samples={daySamples(day)} markerIndex={null} caption={`${day.date} 當地 00:00–23:30 每 30 分鐘的計算結果`} />
       </section>
-      <ReportView report={report} reflection={reflection} onReflection={onReflection} onSelect={onSelect} provenance={null} birthSummary={`出生資料：${day.date}（不知道出生時間）・${zoneText}`} cover={cover} />
+      <ReportView report={report} reflection={reflection} onReflection={onReflection} onSelect={onSelect} provenance={null} birthSummary={`出生資料：${day.date}（不知道出生時間）・${zoneText}`} cover={cover} stale={stale} />
       <QuestionGuide headingId="ask-in-day-h" />
     </section>
   );
@@ -943,13 +982,13 @@ function ResultActions() {
   );
 }
 
-function Summary({ k, v, note, unsure }: { k: string; v: React.ReactNode; note: string; unsure: boolean }) {
+function Summary({ k, v, note, unsure, unsureText = '在時間誤差範圍內可能改變' }: { k: string; v: React.ReactNode; note: string; unsure: boolean; unsureText?: string }) {
   return (
     <div className={`summary-card${unsure ? ' is-unsure' : ''}`}>
       <p className="summary-k">{k}</p>
       <p className="summary-v">{v}</p>
       <p className="muted small">{note}</p>
-      {unsure && <p className="unsure-tag">在時間誤差範圍內可能改變</p>}
+      {unsure && unsureText && <p className="unsure-tag">{unsureText}</p>}
     </div>
   );
 }

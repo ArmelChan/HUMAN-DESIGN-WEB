@@ -34,7 +34,7 @@ describe('使用條款', () => {
   });
 });
 
-describe('隱私聲明', () => {
+describe('私隱聲明', () => {
   const t = text(PRIVACY_SECTIONS);
   it('與條款分開，說明 AI、本機保存、網址與主控台', () => {
     expect(PRIVACY_SECTIONS.length).toBeGreaterThan(4);
@@ -47,7 +47,7 @@ describe('隱私聲明', () => {
   it('不虛構供應商的不保存或不訓練承諾', () => {
     expect(t).not.toMatch(/零保留|不會用於訓練/);
   });
-  it('隱私聲明的描述與程式現況一致：原始碼中沒有 cookie、console、fetch 或分析工具', () => {
+  it('私隱聲明的描述與程式現況一致：原始碼中沒有 cookie、console、fetch 或分析工具', () => {
     const files = ['src/pages/Chart.tsx', 'src/App.tsx', 'src/lib/consent.ts', 'src/lib/chart.ts', 'src/main.tsx', 'src/components/ReportView.tsx', 'src/components/ConsentPanel.tsx'];
     for (const f of files) {
       let src = '';

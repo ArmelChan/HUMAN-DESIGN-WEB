@@ -105,6 +105,9 @@ function coreOf(input: ReportInput): Core {
   };
 }
 
+/** 中文與英文字母之間留一個空格，例如「連接 G 中心」。 */
+const spaced = (name: string) => (/^[A-Za-z]/.test(name) ? ` ${name}` : name);
+
 function hashText(t: string): string {
   let h = 5381;
   for (let i = 0; i < t.length; i++) h = ((h << 5) + h + t.charCodeAt(i)) >>> 0;
@@ -176,8 +179,8 @@ export function buildReport(input: ReportInput, options: { subjectIsMinor: boole
   }
   calculation.push({
     id: 'calc-external',
-    heading: '外部驗證狀態',
-    text: '尚未與其他人類圖排圖軟件直接比對（狀態代碼 pending_external_validation）。工程測試通過不等於科學驗證。',
+    heading: '與其他軟件比對',
+    text: '尚未與其他人類圖排圖軟件直接比對，不保證結果與其他軟件完全相同。計算程式通過測試，也不等於人類圖經過科學驗證。',
     basis: '計算驗證頁',
     layer: 'editorial',
   });
@@ -223,7 +226,7 @@ export function buildReport(input: ReportInput, options: { subjectIsMinor: boole
     system.push({
       id: `sys-channel-${chId}`,
       heading: `通道 ${chId}`,
-      text: `連接${CENTERS[ca].name}與${CENTERS[cb].name}，使兩個中心都有定義。這條通道的詳細解讀本站尚未收錄。`,
+      text: `連接${spaced(CENTERS[ca].name)}與${spaced(CENTERS[cb].name)}，使兩個中心都有定義。這條通道的詳細解讀本站尚未收錄。`,
       basis: `閘門 ${a} 與 ${b} 同時被啟動`,
       layer: 'editorial',
     });
@@ -250,19 +253,19 @@ export function buildReport(input: ReportInput, options: { subjectIsMinor: boole
   };
   const sp = CENTER_CONTENT.solarPlexus;
   add('emotion', sp.observe[0], `情緒中心${core.centerStatus.solarPlexus === 'defined' ? '有定義' : core.centerStatus.solarPlexus === 'notDefined' ? '沒有定義' : '無法確定'}`);
-  for (const t of GENERAL_PROMPTS.emotion) add('emotion', t, '所有人相同的問題');
+  for (const t of GENERAL_PROMPTS.emotion) add('emotion', t, '通用問題，與你的圖無關');
   add('relationship', CENTER_CONTENT.g.observe[0], `G 中心的定義狀態`);
   add('relationship', CENTER_CONTENT.heart.observe[0], '意志力中心的定義狀態');
-  for (const t of GENERAL_PROMPTS.relationship) add('relationship', t, '所有人相同的問題');
+  for (const t of GENERAL_PROMPTS.relationship) add('relationship', t, '通用問題，與你的圖無關');
   if (core.type) {
     add('work', TYPES[core.type].observe[0], `類型為${TYPES[core.type].name}`);
     add('relationship', TYPES[core.type].observe[1], `類型為${TYPES[core.type].name}`);
   }
   add('work', CENTER_CONTENT.sacral.observe[1], '薦骨中心的定義狀態');
-  for (const t of GENERAL_PROMPTS.work) add('work', t, '所有人相同的問題');
+  for (const t of GENERAL_PROMPTS.work) add('work', t, '通用問題，與你的圖無關');
   if (core.authority) add('direction', AUTHORITIES[core.authority].observe, `內在權威為${AUTHORITIES[core.authority].name}`);
   if (core.profile) add('direction', LINES[core.profile[0] - 1].observe, `意識面第 ${core.profile[0]} 爻`);
-  for (const t of GENERAL_PROMPTS.direction) add('direction', t, '所有人相同的問題');
+  for (const t of GENERAL_PROMPTS.direction) add('direction', t, '通用問題，與你的圖無關');
 
   // 4. 一般健康與心理教育（不依圖表個人化）
   const health: Report['health'] = {
@@ -327,9 +330,9 @@ export function buildReport(input: ReportInput, options: { subjectIsMinor: boole
   }
   limits.push(
     '出生時間、時區或夏令時間有誤，會改變啟動點，進而改變類型、權威或人生角色。1970 年以前部分地區的時區紀錄可能不完整。',
-    '閘門輪起點在不同實作之間存在分歧（302° 與 302.057°），本站採 302°。',
-    '交點採密切交點；採平均交點的軟件可能得到不同的交點閘門或爻。',
-    '本站尚未與其他人類圖排圖軟件直接比對結果；第三方轉錄的參照圖屬二手資料。',
+    '閘門輪的起點有兩種做法（302° 與 302.057°），本站採 302°；落在邊界附近的啟動點，用另一種做法可能得到不同的閘門或爻。',
+    '月球的南北交點有兩種常見算法，本站採「真交點」；採「平均交點」的軟件可能得到不同的閘門或爻。',
+    '本站尚未與其他人類圖排圖軟件直接比對結果；只與第三方轉錄的參照圖核對過，那屬於二手資料。',
     '計算出的行星位置是天文事實；把它們解讀為性格、決策方式或人生方向，是人類圖體系的主張，沒有經過科學驗證。',
     '閱讀描述性文字時，人容易覺得籠統的描述特別準（巴納姆效應）。反思問題是用來觀察，不是用來確認。',
     '你在反思區的回應不會改變計算結果；不認同某段解讀，不代表你或圖表有錯。',
@@ -339,7 +342,6 @@ export function buildReport(input: ReportInput, options: { subjectIsMinor: boole
   const sources = [
     ...SOURCES.filter((s) => s.kind !== 'web-crosscheck').map((s) => ({ label: [s.title, s.author, s.year].filter(Boolean).join('，'), url: s.url })),
     ...EDUCATION_SOURCES.map((s) => ({ label: `${s.publisher}〈${s.title}〉（查核日期 ${s.checkedAt}）`, url: s.url })),
-    { label: `規則表 ${MANDALA_RULES.version}；報告版本 ${REPORT_VERSION}` },
   ];
 
   return {

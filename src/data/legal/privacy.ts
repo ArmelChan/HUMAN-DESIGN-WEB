@@ -1,4 +1,4 @@
-// 隱私聲明草稿：依程式實際資料流程撰寫。改動資料流程時必須同步更新本檔與 privacy.test.ts。
+// 私隱聲明草稿：依程式實際資料流程撰寫。改動資料流程時必須同步更新本檔與 privacy.test.ts。
 
 import { PRIVACY_VERSION, STORAGE_KEYS } from '../../lib/consent';
 import { operatorValue } from './operator';

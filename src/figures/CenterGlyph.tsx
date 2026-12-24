@@ -43,9 +43,15 @@ export function GlyphLegend() {
   return (
     <p className="glyph-legend muted small">
       小圖標出該中心在 BodyGraph 中的位置：
-      <CenterGlyph id="sacral" state="defined" width={22} /> 實心＝有定義
-      <CenterGlyph id="sacral" state="notDefined" width={22} /> 虛線＝沒有定義
-      <CenterGlyph id="sacral" state="uncertain" width={22} /> 點線＝無法確定
+      <span className="glyph-key">
+        <CenterGlyph id="sacral" state="defined" width={22} /> 實心＝有定義
+      </span>
+      <span className="glyph-key">
+        <CenterGlyph id="sacral" state="notDefined" width={22} /> 虛線＝沒有定義
+      </span>
+      <span className="glyph-key">
+        <CenterGlyph id="sacral" state="uncertain" width={22} /> 點線＝無法確定
+      </span>
     </p>
   );
 }

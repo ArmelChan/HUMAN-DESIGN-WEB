@@ -93,6 +93,34 @@ async function generate(page, { tap = false } = {}) {
     check(`${tag} 修正時差後欄位錯誤消失`, (await p.locator('#birth-offset-error').count()) === 0);
     await p.locator('input[name=zoneMode]').nth(0).check();
 
+    // 時差的常見寫法要接受並換算正確；看不懂的不可當成別的時差
+    await p.locator('input[name=zoneMode]').nth(1).check();
+    await p.fill('#birth-time', '12:00');
+    for (const [typed, utc] of [['＋08：00', '04:00'], ['UTC+8', '04:00'], ['–5', '17:00'], ['GMT-5', '17:00']]) {
+      await p.fill('#birth-offset', typed);
+      const text = await p.locator('#utc-preview').innerText();
+      check(`${tag} 時差寫法「${typed}」：換算正確`, text.includes(`${utc} UTC`), text);
+    }
+    await p.fill('#birth-offset', '108:00');
+    check(`${tag} 時差「108:00」：提示格式錯誤，不會當成 +08:00`, (await p.locator('#utc-preview').innerText()).includes('時差格式不正確'));
+    await p.fill('#birth-offset', '+08:00');
+    await p.fill('#birth-time', '');
+    await p.locator('input[name=zoneMode]').nth(0).check();
+
+    // 年份多打一位：欄位要標示錯誤，不能只在最後才擋下
+    await p.evaluate(() => {
+      const el = document.querySelector('#birth-date');
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(el, '19900-05-05');
+      el.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    check(`${tag} 年份多打一位（19900）：日期欄標示錯誤`, (await p.locator('#birth-date-error').count()) === 1 && (await p.getAttribute('#birth-date', 'aria-invalid')) === 'true');
+
+    // 時間欄位緊接所選的準確程度，不會看起來屬於「只知道日期」
+    check(`${tag} 出生時間欄位排在「約略」選項之前`, await p.evaluate(() => {
+      const radios = document.querySelectorAll('input[name=timeMode]');
+      return document.querySelector('#birth-time').getBoundingClientRect().bottom <= radios[1].getBoundingClientRect().top;
+    }));
+
     // 年份超出範圍
     await p.fill('#birth-date', '1850-01-01');
     check(`${tag} 年份超出範圍：說明支援 1900 至 2100 年`, (await p.locator('#birth-date-error').innerText()).includes('1900 至 2100'));
@@ -107,7 +135,7 @@ async function generate(page, { tap = false } = {}) {
     await p.waitForSelector('#birth-date');
     await generate(p, { tap: mobile });
     await p.waitForTimeout(200);
-    check(`${tag} 結果：時區顯示中文地區名`, (await p.locator('#result .conversion').innerText()).includes('香港（Asia/Hong_Kong）'));
+    check(`${tag} 結果：時區顯示中文地區名`, (await p.locator('#result .conversion').innerText()).includes('・香港・UTC+08:00') && !(await p.locator('#result .conversion').innerText()).includes('Asia/Hong_Kong'));
     const order = await p.evaluate(() => {
       const r = document.querySelector('#result');
       const pos = (sel) => [...r.querySelectorAll('*')].indexOf(r.querySelector(sel));
@@ -141,6 +169,29 @@ async function generate(page, { tap = false } = {}) {
     check(`${tag} 通道清單：點按後留在結果頁，說明顯示該通道`, (await p.evaluate(() => location.hash)) === '#/chart' && shown.includes(`通道 ${firstId}`), `${shown} / ${firstId}`);
     if (OUT) await p.screenshot({ path: `${OUT}/j-${mobile ? 'm' : 'd'}-channel.png` });
 
+    // 結果頁與報告的觀感：不外露代碼、封面可讀、問題文字留在卡片內
+    const seen = await p.evaluate(() => {
+      const r = document.querySelector('#result .report').cloneNode(true);
+      return r.textContent;
+    });
+    check(`${tag} 報告：不外露內部代碼與工程用語`, !/pending_external_validation|mandala-\d|report-\d|點陣圖/.test(seen), (seen.match(/pending_external_validation|mandala-\d|report-\d|點陣圖/) || []).join());
+    const coverPx = await p.evaluate(() => {
+      const svg = document.querySelector('.report-cover svg');
+      const scale = svg.getBoundingClientRect().width / svg.viewBox.baseVal.width;
+      return Math.min(...[...svg.querySelectorAll(':scope > text')].map((t) => parseFloat(t.getAttribute('font-size')) * scale));
+    });
+    check(`${tag} 報告封面：文字實際大小至少 10px`, coverPx >= 10, String(coverPx));
+    check(`${tag} 反思題：問題文字完整留在卡片內`, await p.evaluate(() =>
+      [...document.querySelectorAll('.reflect-item')].every((f) => {
+        const a = f.getBoundingClientRect();
+        const l = f.querySelector('legend').getBoundingClientRect();
+        return l.top > a.top && l.bottom < a.bottom && l.right <= a.right;
+      })));
+    const item = p.locator('.reflect-item').first();
+    check(`${tag} 反思題：回應之前不顯示筆記欄`, (await p.locator('.reflect-item textarea').count()) === 0);
+    await item.locator('input[type=radio]').nth(2).check();
+    check(`${tag} 反思題：回應之後出現例子與反例兩欄`, (await item.locator('textarea').count()) === 2 && (await p.locator('.reflect-item textarea').count()) === 2);
+
     // 4. 圖解互動
     if (mobile) {
       await p.evaluate(() => document.querySelector('#result-graph').scrollIntoView({ behavior: 'instant' }));
@@ -154,6 +205,38 @@ async function generate(page, { tap = false } = {}) {
         });
         check(`${tag} 點按${name}：選中的部位沒有被說明抽屜蓋住`, r.top >= 0 && r.bottom <= r.sheetTop, JSON.stringify(r));
       }
+      // 從清單點按位於圖下半部的閘門：圖先捲到頂端，之後仍要把選中的閘門帶到抽屜上方
+      const hidden = [];
+      for (const g of [19, 54, 38]) {
+        await p.locator('.gate-group .pill', { hasText: new RegExp(`^${g}（`) }).tap();
+        await p.waitForTimeout(250);
+        const r = await p.evaluate(() => {
+          const el = document.querySelector('#result .bodygraph .is-selected').getBoundingClientRect();
+          return { what: document.querySelector('#result .sheet-current').innerText, top: el.top, bottom: el.bottom, sheetTop: document.querySelector('#result .explorer-panel').getBoundingClientRect().top };
+        });
+        if (!r.what.includes(`閘門 ${g}`) || r.top < 0 || r.bottom > r.sheetTop) hidden.push(r);
+      }
+      check(`${tag} 從清單點按圖下半部的閘門：沒有被說明抽屜蓋住`, hidden.length === 0, JSON.stringify(hidden));
+      await p.locator('#result g.bg-center[aria-label^="根部中心"] .center-shape').tap();
+      // 較慢的手機：另開一頁並放慢 CPU，首次點按時抽屜由收合變展開，選中的部位仍要露出
+      const slow = await ctx.newPage();
+      await slow.goto(BASE + '#/chart');
+      await generate(slow, { tap: true });
+      await slow.evaluate(() => document.querySelector('#result-graph').scrollIntoView({ behavior: 'instant' }));
+      const cdp = await ctx.newCDPSession(slow);
+      await cdp.send('Emulation.setCPUThrottlingRate', { rate: 6 });
+      await slow.locator('#result g.bg-center[aria-label^="薦骨中心"] .center-shape').tap();
+      const revealed = await slow
+        .waitForFunction(() => {
+          const el = document.querySelector('#result .bodygraph .is-selected');
+          const sheet = document.querySelector('#result .explorer-panel:not(.is-collapsed)');
+          if (!el || !sheet) return false;
+          const r = el.getBoundingClientRect();
+          return r.top >= 0 && r.bottom <= sheet.getBoundingClientRect().top;
+        }, null, { timeout: 4000 })
+        .then(() => true, () => false);
+      check(`${tag} 較慢的裝置點按薦骨中心：選中的部位沒有被說明抽屜蓋住`, revealed);
+      await slow.close();
       await p.locator('#result .zoom-toggle').tap();
       await p.waitForTimeout(250);
       const z = await p.evaluate(() => {
@@ -172,6 +255,23 @@ async function generate(page, { tap = false } = {}) {
       if (OUT) await p.screenshot({ path: `${OUT}/j-m-zoom.png` });
       await p.locator('#result .zoom-toggle').tap();
     }
+
+    // 改動資料但未重新產生：提示結果已過時；改回原值或重新產生後消失
+    check(`${tag} 結果與表單一致時沒有過時提示`, (await p.locator('.stale-notice').count()) === 0);
+    await p.fill('#birth-date', '1985-03-15');
+    check(`${tag} 改動出生日期後：結果與匯出區都提示仍是舊結果`, (await p.locator('.stale-notice').isVisible()) && (await p.locator('.export-stale').isVisible()) && (await p.locator('.export-subject').innerText()).includes('1990-05-05'));
+    // 帶着未重新產生的改動離開再返回：還原的是舊結果，提示必須仍在，不可當成新資料的結果
+    await p.evaluate(() => (location.hash = '#/types'));
+    await p.waitForFunction(() => !document.querySelector('#birth-date'));
+    await p.goBack();
+    await p.waitForSelector('#report-h');
+    check(`${tag} 改動後離開再返回：保留改動，並仍提示是舊結果`, (await p.inputValue('#birth-date')) === '1985-03-15' && (await p.locator('.stale-notice').isVisible()) && (await p.locator('.export-stale').isVisible()) && (await p.locator('.export-subject').innerText()).includes('1990-05-05'));
+    await p.fill('#birth-date', '1990-05-05');
+    check(`${tag} 改回原來的日期後：過時提示消失`, (await p.locator('.stale-notice').count()) === 0 && (await p.locator('.export-stale').count()) === 0);
+    await p.fill('#birth-date', '1985-03-15');
+    await p.click('#regenerate');
+    await p.waitForFunction(() => document.querySelector('#result .conversion')?.textContent.includes('1985-03-15 11:20'));
+    check(`${tag} 按「用新資料重新產生」後：結果更新，提示消失`, (await p.locator('.stale-notice').count()) === 0);
 
     // 5. 報告輸出：快捷按鈕、停用說明、複製成功
     await p.evaluate(() => scrollTo(0, 0));
@@ -221,6 +321,7 @@ async function generate(page, { tap = false } = {}) {
 
     // 手動複製框跟隨目前內容：加入或取消反思筆記、改標題、換出生資料重新產生，都不會留下上一份報告
     const manualValue = () => b.inputValue('#export-manual');
+    await b.locator('.reflect-item').first().locator('input[type=radio]').nth(1).check();
     await b.locator('.reflect-item').first().locator('textarea').nth(1).fill('上週其實很平穩');
     await b.check('#export-reflection');
     check(`${tag} 手動複製框：勾選反思筆記後全文即時包含筆記`, (await manualValue()).includes('上週其實很平穩'));
@@ -242,6 +343,60 @@ async function generate(page, { tap = false } = {}) {
       regenerated.split('\n').find((l) => l.startsWith('出生資料')) || '(已收起)',
     );
     await blocked.close();
+  }
+
+  // 夏令時間結束、同一時刻出現兩次：選項說明清楚；改動表單後舊選項必須消失，不可畫出錯誤的圖
+  for (const { tag, viewport, mobile } of VIEWPORTS) {
+    const d = await browser.newPage({ viewport, isMobile: mobile, hasTouch: mobile, reducedMotion: 'reduce' });
+    d.on('pageerror', (e) => errors.push(`${tag} ambiguous: ${e.message}`));
+    await d.goto(BASE + '#/chart');
+    await d.waitForSelector('#birth-date');
+    await d.selectOption('#birth-zone', 'America/New_York');
+    await d.fill('#birth-date', '2000-10-29');
+    await d.fill('#birth-time', '01:30');
+    await d.check('#consent-terms');
+    await d.click('#generate');
+    await d.waitForSelector('.ambiguous');
+    const labels = await d.locator('.ambiguous-options button').allInnerTexts();
+    check(`${tag} 時刻出現兩次：選項寫明第一次與第二次`, labels.length === 2 && labels[0].includes('第一次') && labels[1].includes('第二次'), labels.join('|'));
+    if (OUT) await d.screenshot({ path: `${OUT}/j-${mobile ? 'm' : 'd'}-ambiguous.png` });
+    await d.evaluate(() => (location.hash = '#/types'));
+    await d.waitForFunction(() => !document.querySelector('#birth-date'));
+    await d.goBack();
+    await d.waitForSelector('#birth-date');
+    check(`${tag} 時刻出現兩次：未選就離開再返回，保留表單而沒有任何結果`, (await d.inputValue('#birth-time')) === '01:30' && (await d.locator('#result').count()) === 0);
+    await d.click('#generate');
+    await d.waitForSelector('.ambiguous');
+    await d.fill('#birth-time', '15:00');
+    check(`${tag} 時刻出現兩次：改動時間後舊選項消失`, (await d.locator('.ambiguous').count()) === 0);
+    await d.fill('#birth-time', '01:30');
+    await d.click('#generate');
+    await d.locator('.ambiguous-options button').nth(1).click();
+    await d.waitForSelector('#report-h');
+    const facts = await d.locator('#result .conversion').innerText();
+    check(`${tag} 時刻出現兩次：選第二次後以該次的時差計算`, facts.includes('2000-10-29 01:30') && facts.includes('UTC−05:00') && facts.includes('2000-10-29 06:30 UTC'), facts);
+    check(`${tag} 時刻出現兩次：頁面無水平捲動`, await noHorizontalScroll(d));
+
+    // 只知道日期：文案不提及不存在的「輸入時刻」與「時間誤差範圍」
+    await d.locator('input[name=timeMode]').nth(2).check();
+    await d.click('#generate');
+    await d.waitForSelector('#tl-day-h');
+    const day = await d.locator('#result').innerText();
+    check(`${tag} 只知道日期：不提及輸入時刻或時間誤差範圍`, !day.includes('輸入時刻') && !day.includes('在時間誤差範圍內'));
+
+    // 清除資料後，記憶體中的一份也要清空：離開再返回不可再出現出生資料或結果
+    await d.getByRole('button', { name: '清除這部裝置上的資料' }).click();
+    await d.evaluate(() => (location.hash = '#/types'));
+    await d.waitForFunction(() => !document.querySelector('#birth-date'));
+    await d.goBack();
+    await d.waitForSelector('#birth-date');
+    check(`${tag} 清除資料後離開再返回：沒有還原出生資料、結果或條款同意`, (await d.inputValue('#birth-date')) === '' && (await d.locator('#result').count()) === 0 && (await d.locator('#consent-terms').count()) === 1);
+
+    // 找不到頁面：有標題與出路
+    await d.goto(BASE + '#/nonexistent');
+    await d.waitForSelector('main .page h1');
+    check(`${tag} 找不到頁面：有標題與前往排圖的連結`, (await d.locator('main h1').innerText()).includes('找不到') && (await d.locator('main a[href="#/chart"]').count()) === 1);
+    await d.close();
   }
 
   // 手機導覽列：目前頁面的項目自動捲入可見範圍

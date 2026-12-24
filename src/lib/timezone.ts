@@ -116,10 +116,32 @@ export const COMMON_ZONES: { tz: string; label: string }[] = [
   { tz: 'America/Los_Angeles', label: '美國西岸、加拿大溫哥華' },
 ];
 
-/** 時區的顯示名稱：常用時區顯示「地區（IANA 名稱）」，其他時區只顯示 IANA 名稱。 */
+/** 時區的顯示名稱：常用時區顯示地區名，其他時區顯示 IANA 名稱。完整的 IANA 名稱保留在計算紀錄。 */
 export function zoneLabel(tz: string): string {
-  const z = COMMON_ZONES.find((x) => x.tz === tz);
-  return z ? `${z.label}（${tz}）` : tz;
+  return COMMON_ZONES.find((x) => x.tz === tz)?.label ?? tz;
+}
+
+/** 把使用者輸入的各種減號與破折號統一為「-」。 */
+const MINUS_LIKE = /[\u2010-\u2015\u2212]/g;
+
+/**
+ * 解析使用者輸入的時差，回傳與 UTC 相差的分鐘數；看不懂時回傳 null，不猜測。
+ * 接受 +08:00、-5、0800、UTC+8、GMT-5、全形的 ＋08：00，以及手機鍵盤常見的長破折號。
+ */
+export function parseOffset(input: string): number | null {
+  const s = input
+    .normalize('NFKC')
+    .replace(MINUS_LIKE, '-')
+    .replace(/\s+/g, '')
+    .replace(/^(?:UTC|GMT)/i, '');
+  // 沒有冒號時只接受一至兩位（小時）或四位（時分）；三位數如「208」有歧義，不猜測。
+  const m = s.match(/^([+-])?(\d{1,2})(?::(\d{2}))?$/) ?? s.match(/^([+-])?(\d{2})(\d{2})$/);
+  if (!m) return null;
+  const hours = Number(m[2]);
+  const minutes = Number(m[3] ?? 0);
+  const total = hours * 60 + minutes;
+  if (minutes > 59 || total > 14 * 60) return null;
+  return m[1] === '-' ? -total || 0 : total;
 }
 
 export function allTimeZones(): string[] {

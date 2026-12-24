@@ -4,7 +4,7 @@ import { computeDayRange } from '../lib/dayRange';
 import { buildReport } from '../lib/report';
 import { reportToHtml } from '../lib/exportReport';
 import { staticBodygraphSvg } from '../lib/staticBodygraph';
-import { coverFromChart, coverFromDay, coverSvg, COVER_NOTICE_LINES } from '../lib/reportCover';
+import { coverFromChart, coverFromDay, coverSvg, coverSvgPortrait, COVER_NOTICE_LINES } from '../lib/reportCover';
 import { approxSamples, buildTimeline, daySamples } from '../lib/timeline';
 import { longitudeToGateLine } from '../lib/mandala';
 import { DESIGN_ARC_DEG } from '../lib/designSolver';
@@ -178,9 +178,29 @@ describe('E. 報告封面', () => {
     const typical = coverSvg({ ...model, birthLine: '1990-05-05 11:20・Asia/Taipei・UTC+08:00' });
     expect(typical).toContain('>1990-05-05 11:20・Asia/Taipei・UTC+08:00<');
   });
+  it('直向封面（手機）與橫向封面內容一致，文字不超出邊界', () => {
+    const tall = coverSvgPortrait(model);
+    const facts = (s: string) => attrs(s, /data-fact="([^"]+)">([^<]+)</g).map((m) => m.join('：'));
+    const centers = (s: string) => attrs(s, /data-center="(\w+)" data-state="(\w+)"/g).map((m) => m.join('：'));
+    const gates = (s: string) => attrs(s, /data-gate="(\d+)" data-source="(\w+)"/g).map((m) => m.join('：'));
+    expect(facts(tall)).toEqual(facts(svg));
+    expect(facts(tall)).toHaveLength(4);
+    expect(centers(tall)).toEqual(centers(svg));
+    expect(gates(tall)).toEqual(gates(svg));
+    for (const l of COVER_NOTICE_LINES) expect(tall).toContain(l);
+    const long = coverSvgPortrait({ ...model, title: '非常非常長的報告標題超過十五個字元的情況下', birthLine: '1990-05-05 11:20・America/Argentina/ComodRivadavia・UTC−03:00' });
+    for (const [, x, size, text] of long.matchAll(/<text x="(\d+)"[^>]*font-size="(\d+)"[^>]*>([^<]*)</g)) {
+      const width = [...text].reduce((w, ch) => w + (/[\x00-\x7f]/.test(ch) ? 0.6 : 1) * Number(size), 0);
+      expect(Number(x) + width, text).toBeLessThanOrEqual(380);
+    }
+  });
+  it('封面不外露版本代碼', () => {
+    for (const s of [svg, coverSvgPortrait(model)]) expect(s).not.toMatch(/mandala-\d|report-\d|點陣/);
+  });
   it('使用者輸入的標題會被跳脫', () => {
     const bad = coverSvg({ ...model, title: '<script>alert(1)</script>' });
     expect(bad).not.toContain('<script>');
+    expect(coverSvgPortrait({ ...model, title: '<script>alert(1)</script>' })).not.toContain('<script>');
   });
   it('匯出 HTML 內嵌與網頁相同的封面', () => {
     const report = buildReport({ mode: 'exact', chart }, { subjectIsMinor: false });
