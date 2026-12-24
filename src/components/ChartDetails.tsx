@@ -5,7 +5,21 @@ import { MANDALA_RULES } from '../data/rules/mandala';
 import { BODY_LABEL, NODE_MODE_LABEL } from '../lib/ephemeris';
 import { formatZodiac } from '../lib/mandala';
 
-export function ActivationTable({ title, tone, rows }: { title: string; tone: 'personality' | 'design'; rows: Activation[] }) {
+/**
+ * 啟動點表。傳入 onSelectGate 時（排圖結果頁），閘門改為在同一頁的圖像與說明面板顯示，
+ * 避免離開結果頁；沒有傳入時保留連到閘門頁的連結。
+ */
+export function ActivationTable({
+  title,
+  tone,
+  rows,
+  onSelectGate,
+}: {
+  title: string;
+  tone: 'personality' | 'design';
+  rows: Activation[];
+  onSelectGate?: (n: number) => void;
+}) {
   return (
     <div className={`table-wrap act-${tone}`}>
       <table className="compare act-table">
@@ -22,9 +36,15 @@ export function ActivationTable({ title, tone, rows }: { title: string; tone: 'p
             <tr key={r.body}>
               <th scope="row">{BODY_LABEL[r.body]}</th>
               <td>
-                <a href={`#/gates/${r.gate}`}>
-                  {r.gate}.{r.line}
-                </a>
+                {onSelectGate ? (
+                  <button type="button" className="inline-link" aria-label={`在上方圖像查看閘門 ${r.gate}（${r.gate}.${r.line}）`} onClick={() => onSelectGate(r.gate)}>
+                    {r.gate}.{r.line}
+                  </button>
+                ) : (
+                  <a href={`#/gates/${r.gate}`}>
+                    {r.gate}.{r.line}
+                  </a>
+                )}
                 {r.boundaryDistance * 60 < MANDALA_RULES.precision.nearLineArcmin && <span className="near-edge">接近邊界</span>}
                 {startDivergenceSensitive(r) && <span className="near-edge">起點分歧</span>}
               </td>

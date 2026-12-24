@@ -88,10 +88,14 @@ export function Explorer({
 
   // 抽屜確實展開後才量位置。用固定影格數等待的話，較慢的手機會在抽屜仍收合時量，
   // 誤以為沒有遮住，之後選中的部位便一直被抽屜蓋着。
+  // 展開後再等一個畫面：從結果頁清單點按時，revealGraph 會先在這個畫面把圖捲到頂端，必須在它之後才量。
   useEffect(() => {
     if (!revealPending.current || !sheetOpen) return;
-    revealPending.current = false;
-    if (rootRef.current) revealSelected(rootRef.current);
+    const raf = requestAnimationFrame(() => {
+      revealPending.current = false;
+      if (rootRef.current) revealSelected(rootRef.current);
+    });
+    return () => cancelAnimationFrame(raf);
   }, [selection, sheetOpen]);
 
   // 放大或縮回後，選中的部位位置會改變，重新把它帶到可見範圍。
@@ -132,6 +136,7 @@ export function Explorer({
           activeGates={activeGates}
           onToggleGate={onToggleGate}
           gateSources={gateSources}
+          gateActivations={personal?.gateActivations}
           title={graphTitle}
           description={graphDescription}
         />

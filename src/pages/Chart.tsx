@@ -1,5 +1,6 @@
-import { Fragment, useEffect, useMemo, useState, type FormEvent } from 'react';
+import { Fragment, useEffect, useLayoutEffect, useMemo, useState, type FormEvent } from 'react';
 import { Explorer } from '../components/Explorer';
+import { ActiveElements, revealGraph, scrollInstantly } from '../components/ActiveElements';
 import { ConsentPanel } from '../components/ConsentPanel';
 import { LockIcon } from '../components/Common';
 import { ReportView } from '../components/ReportView';
@@ -9,7 +10,7 @@ import type { PersonalContext } from '../components/DetailPanel';
 import { computeChart, sensitivity, type Chart, type SensitivityReport } from '../lib/chart';
 import { computeDayRange, type DayRangeResult } from '../lib/dayRange';
 import { buildReport, isMinorOn, type Report } from '../lib/report';
-import { BODY_LABEL, NODE_MODE_LABEL } from '../lib/ephemeris';
+import { BODY_LABEL, NODE_MODE_LABEL, type BodyId } from '../lib/ephemeris';
 import { COMMON_ZONES, allTimeZones, formatOffset, localToUtc, localToUtcFixed, parseOffset, zoneLabel, type Conversion, type LocalDateTime } from '../lib/timezone';
 import {
   STORAGE_KEYS,
@@ -146,6 +147,28 @@ type Result = { inputKey: string } & (
   | { kind: 'day'; day: DayRangeResult; zoneText: string; report: Report }
 );
 
+/**
+ * 同一分頁內離開排圖頁（例如點按結果中的連結或導覽列）再返回時，還原表單、結果與選取。
+ * 只存在這個分頁的記憶體：不寫入任何儲存空間，重新整理或關閉頁面就消失；
+ * 「清除這部裝置上的資料」也會一併清空。
+ */
+interface PageSession {
+  form: FormState;
+  record: ConsentRecord | null;
+  termsChecked: boolean;
+  localSave: boolean;
+  reflection: Record<string, ReflectionEntry>;
+  result: Result | null;
+  selection: Selection;
+  /**
+   * 離開排圖頁時的閱讀位置，返回時回到原處。以結果區的頂端為基準：表單中可展開的條款全文等內容
+   * 返回後會收合，用頁面絕對位置會錯開。
+   */
+  scroll: { from: 'result' | 'page'; offset: number };
+}
+
+let lastSession: PageSession | null = null;
+
 function readJson<T>(key: string): T | null {
   const store = browserStore();
   try {
@@ -188,18 +211,22 @@ export function ChartPage() {
     return { record, input, reflection, anySaved: Boolean(record || input || reflection) };
   }, []);
 
-  const [form, setForm] = useState<FormState>({ ...EMPTY, ...(initial.input ?? {}) });
-  const [record, setRecord] = useState<ConsentRecord | null>(initial.record && !needsAcceptance(initial.record) ? initial.record : null);
+  // 只在第一次繪製時讀取，之後的更新寫回 lastSession
+  const [restored] = useState(() => lastSession);
+  const [form, setForm] = useState<FormState>(restored?.form ?? { ...EMPTY, ...(initial.input ?? {}) });
+  const [record, setRecord] = useState<ConsentRecord | null>(
+    restored ? restored.record : initial.record && !needsAcceptance(initial.record) ? initial.record : null,
+  );
   const outdatedVersion = initial.record && needsAcceptance(initial.record) ? initial.record.termsVersion : null;
-  const [termsChecked, setTermsChecked] = useState(false);
-  const [localSave, setLocalSave] = useState(initial.anySaved);
-  const [reflection, setReflection] = useState<Record<string, ReflectionEntry>>(initial.reflection ?? {});
+  const [termsChecked, setTermsChecked] = useState(restored?.termsChecked ?? false);
+  const [localSave, setLocalSave] = useState(restored?.localSave ?? initial.anySaved);
+  const [reflection, setReflection] = useState<Record<string, ReflectionEntry>>(restored?.reflection ?? initial.reflection ?? {});
   const [error, setError] = useState('');
   // 第一次按下「產生」之後才顯示欄位錯誤；之後隨輸入即時更新，修正後自動消失。
   const [attempted, setAttempted] = useState(false);
   const [ambiguous, setAmbiguous] = useState<AmbiguousChoice | null>(null);
-  const [result, setResult] = useState<Result | null>(null);
-  const [selection, setSelection] = useState<Selection>(null);
+  const [result, setResult] = useState<Result | null>(restored?.result ?? null);
+  const [selection, setSelection] = useState<Selection>(restored?.selection ?? null);
   const [showAllZones, setShowAllZones] = useState(false);
   const [clearStatus, setClearStatus] = useState('');
 
@@ -222,6 +249,32 @@ export function ChartPage() {
     writeJson(STORAGE_KEYS.reflection, reflection);
     if (record) writeConsent(browserStore(), record);
   }, [localSave, form, reflection, record]);
+
+  // 記住目前狀態，離開再返回時還原（只在記憶體）
+  useEffect(() => {
+    lastSession = { form, record, termsChecked, localSave, reflection, result, selection, scroll: lastSession?.scroll ?? { from: 'page', offset: 0 } };
+  }, [form, record, termsChecked, localSave, reflection, result, selection]);
+
+  // 離開時記下捲動位置。要在換頁移除內容之前讀取，否則頁面變短後瀏覽器已改了捲動位置。
+  useLayoutEffect(
+    () => () => {
+      if (!lastSession) return;
+      const into = -(document.getElementById('result')?.getBoundingClientRect().top ?? 1);
+      lastSession.scroll = into >= 0 ? { from: 'result', offset: into } : { from: 'page', offset: window.scrollY };
+    },
+    [],
+  );
+
+  // 返回時直接回到原本的位置（不播放捲動動畫）。換頁時程式會先捲回頂端，所以等下一個畫面再捲動；網址指定段落時不動。
+  useEffect(() => {
+    if (!restored?.result || window.location.hash.split('#').length > 2) return;
+    const { from, offset } = restored.scroll;
+    const raf = requestAnimationFrame(() => {
+      const top = from === 'result' ? (document.getElementById('result')?.getBoundingClientRect().top ?? 0) + window.scrollY : 0;
+      scrollInstantly(() => window.scrollTo(0, top + offset));
+    });
+    return () => cancelAnimationFrame(raf);
+  }, [restored]);
 
   const zoneText = form.zoneMode === 'zone' ? zoneLabel(form.tz) : '自訂時差';
   const minor = form.date ? isMinorOn(form.date, new Date()) : false;
@@ -298,6 +351,7 @@ export function ChartPage() {
   };
 
   const clearDevice = () => {
+    lastSession = null;
     const removed = clearAll(browserStore());
     setForm(EMPTY);
     setReflection({});
@@ -650,8 +704,17 @@ function ChartResult({ result, selection, onSelect, reflection, onReflection, st
         gateActivations.set(x.gate, list);
       }
     }
-    return { stateLabel: '你的圖中的狀態', gateActivations, activeChannels: new Set(d.activeChannels.map((c) => c.id)) };
+    return {
+      stateLabel: '你的圖中的狀態',
+      gateActivations,
+      activeChannels: new Set(d.activeChannels.map((c) => c.id)),
+      gateSources: chart.gateSources,
+    };
   }, [chart, d]);
+  const selectGate = (n: number) => {
+    onSelect({ kind: 'gate', n });
+    revealGraph();
+  };
   const localText = `${local.year}-${pad(local.month)}-${pad(local.day)} ${pad(local.hour)}:${pad(local.minute)}`;
   const birthSummary = `出生資料：${localText}・${zoneText}・${formatOffset(offsetMinutes)}・${chart.provenance.input?.precision ?? ''}`;
   const cover = useMemo(
@@ -731,6 +794,8 @@ function ChartResult({ result, selection, onSelect, reflection, onReflection, st
         />
       </div>
 
+      <ActiveElements personal={personal} selection={selection} onSelect={onSelect} />
+
       <ReportView report={report} reflection={reflection} onReflection={onReflection} onSelect={onSelect} provenance={chart.provenance} birthSummary={birthSummary} cover={cover} stale={stale} />
 
       {result.sensitivity && (
@@ -749,8 +814,8 @@ function ChartResult({ result, selection, onSelect, reflection, onReflection, st
       <section className="section" aria-labelledby="act-h">
         <h3 id="act-h">26 個啟動點</h3>
         <div className="act-grid">
-          <ActivationTable title="人格（出生時刻）" tone="personality" rows={chart.personality} />
-          <ActivationTable title="設計（太陽回推 88°）" tone="design" rows={chart.design} />
+          <ActivationTable title="人格（出生時刻）" tone="personality" rows={chart.personality} onSelectGate={selectGate} />
+          <ActivationTable title="設計（太陽回推 88°）" tone="design" rows={chart.design} onSelectGate={selectGate} />
         </div>
         <p className="muted small">
           「接近邊界」：距爻的邊界不到 {MANDALA_RULES.precision.nearLineArcmin} 角分。「起點分歧」：改用另一個閘門輪起點（302.057°）會得到不同的閘門或爻。交點採{NODE_MODE_LABEL.osculating}
@@ -773,6 +838,65 @@ function ChartResult({ result, selection, onSelect, reflection, onReflection, st
   );
 }
 
+/**
+ * 只知道日期時，說明面板與「全天都成立的通道與閘門」用的個人資料。
+ * 上色的閘門：某一面（人格或設計）全天都有星體落在這個閘門；mixedGates：全天都有啟動但兩面輪流；
+ * partialGates：只在一天之中部分時間啟動。
+ */
+export function dayPersonalContext(day: DayRangeResult): PersonalContext {
+  type Side = 'personality' | 'design';
+  type Visit = { side: Side; who: string; text: string };
+  const gateOf = (gateLine: string) => Number(gateLine.split('.')[0]);
+  const who = (side: Side, body: BodyId) => `${side === 'personality' ? '人格' : '設計'}${BODY_LABEL[body]}`;
+  const visit = (map: Map<number, Visit[]>, g: number, v: Visit) => map.set(g, [...(map.get(g) ?? []), v]);
+  // 每個啟動點一天之中經過的閘門：全天停留在同一閘門（爻可以改變），或只有部分時間在某個閘門
+  const whole = new Map<number, Visit[]>();
+  const part = new Map<number, Visit[]>();
+  for (const x of day.stable) visit(whole, gateOf(x.gateLine), { side: x.side, who: who(x.side, x.body), text: `${x.gateLine}，全天不變` });
+  for (const v of day.variable) {
+    const gates = [...new Set(v.values.map(gateOf))];
+    if (gates.length === 1) visit(whole, gates[0], { side: v.side, who: who(v.side, v.body), text: `${v.values.join('→')}，閘門全天不變` });
+    else for (const g of gates) visit(part, g, { side: v.side, who: who(v.side, v.body), text: v.values.filter((x) => gateOf(x) === g).join('、') });
+  }
+  const label = (v: Visit, note = '') => `${v.who}（${v.text}${note}）`;
+  // 上色的閘門：某一面全天都有星體在這個閘門。這一面沒有星體全天停留時，是同一面的星體輪流經過。
+  const gateActivations = new Map<number, string[]>();
+  const turnGates = new Set<number>();
+  for (const [g, src] of day.stableGates) {
+    const stay = whole.get(g) ?? [];
+    const labels = stay.map((v) => label(v));
+    for (const side of src === 'both' ? (['personality', 'design'] as const) : [src]) {
+      if (stay.some((v) => v.side === side)) continue;
+      labels.push(...(part.get(g) ?? []).filter((v) => v.side === side).map((v) => label(v, '，部分時間')));
+    }
+    gateActivations.set(g, labels);
+    if (stay.length === 0) turnGates.add(g);
+  }
+  // 全天都有啟動、但人格與設計輪流：顏色隨出生時間改變，圖上不上色
+  const mixedGates = new Map(day.mixedGates.map((g) => [g, (part.get(g) ?? []).map((v) => label(v))]));
+  // 其餘只在一天之中部分時間被啟動的閘門
+  const partialGates = new Map<number, string[]>();
+  for (const [g, list] of part) if (!day.stableGates.has(g) && !mixedGates.has(g)) partialGates.set(g, list.map((v) => label(v)));
+  const centerNote: PersonalContext['centerNote'] = {};
+  for (const id of CENTER_ORDER) {
+    if (day.alwaysDefined.includes(id)) continue;
+    centerNote[id] = day.neverDefined.includes(id) ? '全天都沒有定義（是否有懸掛閘門無法確定）' : '一天之中有時有定義、有時沒有，無法確定';
+  }
+  const channels = day.charts.map((c) => c.derivation.activeChannels.map((x) => x.id));
+  const allDay = new Set(channels[0].filter((id) => channels.every((s) => s.includes(id))));
+  return {
+    stateLabel: '只知道日期時的狀態',
+    gateActivations,
+    activeChannels: allDay,
+    gateSources: day.stableGates,
+    centerNote,
+    turnGates,
+    mixedGates,
+    partialGates,
+    partialChannels: new Set(channels.flat().filter((id) => !allDay.has(id))),
+  };
+}
+
 function DayResult({ result, selection, onSelect, reflection, onReflection, stale }: ResultProps<Extract<Result, { kind: 'day' }>>) {
   const { day, zoneText, report } = result;
   const activeGates = useMemo(() => new Set(day.stableGates.keys()), [day]);
@@ -781,27 +905,7 @@ function DayResult({ result, selection, onSelect, reflection, onReflection, stal
     for (const id of CENTER_ORDER) s[id] = day.alwaysDefined.includes(id) ? 'defined' : 'undefined';
     return s;
   }, [day]);
-  const personal = useMemo<PersonalContext>(() => {
-    const gateActivations = new Map<number, string[]>();
-    for (const x of day.stable) {
-      const g = Number(x.gateLine.split('.')[0]);
-      const list = gateActivations.get(g) ?? [];
-      list.push(`${x.side === 'personality' ? '人格' : '設計'}${BODY_LABEL[x.body]}（${x.gateLine}，全天不變）`);
-      gateActivations.set(g, list);
-    }
-    const centerNote: PersonalContext['centerNote'] = {};
-    for (const id of CENTER_ORDER) {
-      if (day.alwaysDefined.includes(id)) continue;
-      centerNote[id] = day.neverDefined.includes(id) ? '全天都沒有定義（是否有懸掛閘門無法確定）' : '一天之中有時有定義、有時沒有，無法確定';
-    }
-    const channels = day.charts.map((c) => c.derivation.activeChannels.map((x) => x.id));
-    return {
-      stateLabel: '只知道日期時的狀態',
-      gateActivations,
-      activeChannels: new Set(channels[0].filter((id) => channels.every((s) => s.includes(id)))),
-      centerNote,
-    };
-  }, [day]);
+  const personal = useMemo(() => dayPersonalContext(day), [day]);
   const show = (v: string | null) => v ?? '無法確定';
   const dayNote = (v: string | null) => (v ? '全天都相同' : '會隨出生時間改變');
   const cover = useMemo(() => coverFromDay(day, { birthLine: `${day.date}（不知道出生時間）・${zoneText}`, generatedAt: new Date() }), [day, zoneText]);
@@ -837,9 +941,12 @@ function DayResult({ result, selection, onSelect, reflection, onReflection, stal
           personal={personal}
           modeLabel="只知道日期・只顯示全天不變的閘門"
           graphTitle="只知道出生日期時的部分 BodyGraph"
-          graphDescription={`只顯示 ${day.date} 全天都不變的閘門：${[...activeGates].sort((x, y) => x - y).join('、')}。實心中心為全天都有定義；虛線中心表示沒有定義或無法確定。`}
+          graphDescription={`只顯示 ${day.date} 全天都不變的閘門：${[...activeGates].sort((x, y) => x - y).join('、')}。${
+            day.mixedGates.length ? `閘門 ${day.mixedGates.join('、')} 全天都有啟動，但人格與設計輪流，顏色會改變，所以沒有上色。` : ''
+          }實心中心為全天都有定義；虛線中心表示沒有定義或無法確定。`}
         />
       </div>
+      <ActiveElements personal={personal} selection={selection} onSelect={onSelect} dayOnly />
       <section className="section" aria-labelledby="tl-day-h">
         <h3 id="tl-day-h">這一天之中的變化</h3>
         <UncertaintyTimeline samples={daySamples(day)} markerIndex={null} caption={`${day.date} 當地 00:00–23:30 每 30 分鐘的計算結果`} />

@@ -24,8 +24,17 @@ export interface DayRangeResult {
   neverDefined: CenterId[];
   stable: { side: 'personality' | 'design'; body: BodyId; gateLine: string }[];
   variable: { side: 'personality' | 'design'; body: BodyId; values: string[] }[];
-  /** 全天不變的啟動點所在閘門，供圖上顯示。 */
+  /**
+   * 全天都被啟動、而且顏色全天不變的閘門，供圖上顯示。每個取樣時刻都有人格的星體落在這個閘門，
+   * 就全天是人格（設計同理，兩者都是則為兩者）。爻可以改變，星體也可以不同：例如太陽一天約走 1°，
+   * 常在同一閘門內換爻；月亮離開閘門時，可能剛好有另一顆人格星體已在這個閘門。
+   */
   stableGates: Map<number, 'personality' | 'design' | 'both'>;
+  /**
+   * 全天每個取樣時刻都被啟動，但一天之中由人格與設計輪流啟動的閘門：
+   * 閘門全天都有啟動，顏色卻隨出生時間改變，所以圖上不上色。
+   */
+  mixedGates: number[];
   charts: Chart[];
   /** 與 charts 對應的當地時間標籤。夏令時間結束時重複的時刻標示第一次、第二次。 */
   labels: string[];
@@ -65,20 +74,27 @@ export function computeDayRange(date: string, zone: string, offsetMinutes?: numb
 
   const stable: DayRangeResult['stable'] = [];
   const variable: DayRangeResult['variable'] = [];
-  const stableGates = new Map<number, 'personality' | 'design' | 'both'>();
   for (const side of ['personality', 'design'] as const) {
     for (const body of BODY_ORDER) {
       const values = [...new Set(charts.map((c) => {
         const a = c[side].find((x) => x.body === body)!;
         return `${a.gate}.${a.line}`;
       }))];
-      if (values.length === 1) {
-        stable.push({ side, body, gateLine: values[0] });
-        const gate = Number(values[0].split('.')[0]);
-        const prev = stableGates.get(gate);
-        stableGates.set(gate, prev && prev !== side ? 'both' : side);
-      } else variable.push({ side, body, values });
+      if (values.length === 1) stable.push({ side, body, gateLine: values[0] });
+      else variable.push({ side, body, values });
     }
+  }
+
+  // 閘門層級：逐個取樣時刻看這個閘門有沒有人格或設計的星體，不要求是同一顆星體、同一條爻。
+  const stableGates = new Map<number, 'personality' | 'design' | 'both'>();
+  const mixedGates: number[] = [];
+  const gatesOf = (c: Chart, side: 'personality' | 'design') => new Set(c[side].map((x) => x.gate));
+  const sides = charts.map((c) => ({ personality: gatesOf(c, 'personality'), design: gatesOf(c, 'design') }));
+  for (let gate = 1; gate <= 64; gate++) {
+    const p = sides.every((s) => s.personality.has(gate));
+    const d = sides.every((s) => s.design.has(gate));
+    if (p || d) stableGates.set(gate, p && d ? 'both' : p ? 'personality' : 'design');
+    else if (sides.every((s) => s.personality.has(gate) || s.design.has(gate))) mixedGates.push(gate);
   }
 
   const sorted = [...charts].sort((a, b) => a.birthUtc.getTime() - b.birthUtc.getTime());
@@ -97,6 +113,7 @@ export function computeDayRange(date: string, zone: string, offsetMinutes?: numb
     stable,
     variable,
     stableGates,
+    mixedGates,
     charts,
     labels,
   };

@@ -2222,6 +2222,161 @@ cite {
   }
 }
 
+/* 結果頁「你的通道與閘門」 */
+.active-channels {
+  list-style: none;
+  padding: 0;
+  margin: 0.5rem 0 0.75rem;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(17rem, 1fr));
+  gap: 0.75rem;
+}
+
+.active-channels > li,
+.active-ends > li,
+.source-list > li {
+  margin-top: 0;
+}
+
+.active-channel {
+  background: var(--surface);
+  border: 1px solid var(--rule);
+  border-radius: var(--radius);
+  padding: 0.6rem 0.8rem 0.75rem;
+}
+
+.active-channel.is-selected {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 1px var(--accent);
+}
+
+.active-channel-main {
+  font: inherit;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 0.35rem;
+  width: 100%;
+  min-height: 44px;
+  padding: 0.25rem 0.45rem;
+  background: none;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  color: var(--ink);
+  text-align: left;
+  cursor: pointer;
+}
+
+.active-channel-main:hover {
+  border-color: var(--accent);
+}
+
+.active-channel-main[aria-pressed='true'] {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+}
+
+.active-channel-id {
+  font-weight: 700;
+  font-size: 1.15rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.active-channel-name {
+  font-weight: 700;
+}
+
+.active-channel-main .en {
+  flex-basis: 100%;
+}
+
+.active-channel-centers {
+  margin: 0.25rem 0.45rem 0.35rem;
+  font-size: 0.92rem;
+  color: var(--ink-2);
+}
+
+.active-ends {
+  list-style: none;
+  padding: 0;
+  margin: 0 0.45rem;
+  display: grid;
+  gap: 0.35rem;
+}
+
+.active-ends li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.15rem 0.5rem;
+}
+
+.active-by {
+  font-size: 0.85rem;
+  color: var(--muted);
+}
+
+.gate-pill {
+  gap: 0.35rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.source-swatch {
+  flex: none;
+}
+
+.gate-group {
+  margin: 0.4rem 0 0.8rem;
+}
+
+.gate-group-title {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  margin: 0.3rem 0 0.1rem;
+  font-size: 0.92rem;
+  color: var(--ink-2);
+}
+
+.source-line,
+.source-list li {
+  display: flex;
+  gap: 0.5rem;
+  align-items: baseline;
+  font-size: 0.92rem;
+  color: var(--ink-2);
+}
+
+.source-line {
+  margin: 0.4rem 0 0;
+}
+
+.source-list {
+  list-style: none;
+  padding: 0;
+  margin: 0.4rem 0 0;
+  display: grid;
+  gap: 0.2rem;
+}
+
+/* 圖上上色的閘門可用鍵盤選取：焦點以閘門圓點的外框顯示 */
+.bodygraph .bg-gate[tabindex] {
+  outline: none;
+}
+
+.bodygraph .bg-gate[tabindex]:focus-visible .gate-dot {
+  stroke: var(--focus);
+  stroke-width: 3;
+}
+
+@media (max-width: 860px) {
+  /* 觸控：清單按鈕至少 44px 高，方便點按 */
+  .active-elements .pill {
+    min-height: 44px;
+    padding: 0.2rem 0.85rem;
+  }
+}
+
 .act-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(18rem, 1fr));
@@ -2237,7 +2392,8 @@ table.act-table {
 }
 
 /* 手機上表格內的閘門連結只有 19px 高，擴大可點按的範圍。 */
-.act-table td a {
+.act-table td a,
+.act-table td .inline-link {
   display: inline-block;
   padding: 0.3rem 0.4rem;
   margin: -0.3rem -0.4rem;

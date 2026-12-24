@@ -150,6 +150,25 @@ async function generate(page, { tap = false } = {}) {
     check(`${tag} 結果頁無水平捲動`, await noHorizontalScroll(p));
     if (OUT) await p.screenshot({ path: `${OUT}/j-${mobile ? 'm' : 'd'}-result.png` });
 
+    // 3b. 你的通道與閘門：與圖一致、按鈕夠大、點按後留在結果頁
+    const list = await p.evaluate(() => {
+      const bothOn = [...document.querySelectorAll('#result-graph .bg-channel')].filter((g) => g.querySelectorAll('.ch-half.is-on').length === 2).length;
+      const heights = [...document.querySelectorAll('.active-elements .pill, .active-channel-main')].map((b) => b.getBoundingClientRect().height);
+      const box = document.querySelector('.active-elements');
+      return { cards: document.querySelectorAll('.active-channel').length, bothOn, minH: Math.round(Math.min(...heights)), overflow: box.scrollWidth > box.clientWidth };
+    });
+    check(`${tag} 通道清單：卡片與圖上成立的通道一致`, list.cards === list.bothOn && list.cards > 0, JSON.stringify(list));
+    check(`${tag} 通道清單：按鈕高度足夠點按（手機至少 44px）`, list.minH >= (mobile ? 44 : 36), JSON.stringify(list));
+    check(`${tag} 通道清單：沒有超出版面`, !list.overflow && (await noHorizontalScroll(p)));
+    const firstCard = p.locator('.active-channel-main').first();
+    const firstId = await firstCard.locator('.active-channel-id').innerText();
+    if (mobile) await firstCard.tap();
+    else await firstCard.click();
+    await p.waitForTimeout(300);
+    const shown = await p.locator(mobile ? '#result .sheet-current' : '#result .current strong').innerText();
+    check(`${tag} 通道清單：點按後留在結果頁，說明顯示該通道`, (await p.evaluate(() => location.hash)) === '#/chart' && shown.includes(`通道 ${firstId}`), `${shown} / ${firstId}`);
+    if (OUT) await p.screenshot({ path: `${OUT}/j-${mobile ? 'm' : 'd'}-channel.png` });
+
     // 結果頁與報告的觀感：不外露代碼、封面可讀、問題文字留在卡片內
     const seen = await p.evaluate(() => {
       const r = document.querySelector('#result .report').cloneNode(true);
@@ -186,6 +205,19 @@ async function generate(page, { tap = false } = {}) {
         });
         check(`${tag} 點按${name}：選中的部位沒有被說明抽屜蓋住`, r.top >= 0 && r.bottom <= r.sheetTop, JSON.stringify(r));
       }
+      // 從清單點按位於圖下半部的閘門：圖先捲到頂端，之後仍要把選中的閘門帶到抽屜上方
+      const hidden = [];
+      for (const g of [19, 54, 38]) {
+        await p.locator('.gate-group .pill', { hasText: new RegExp(`^${g}（`) }).tap();
+        await p.waitForTimeout(250);
+        const r = await p.evaluate(() => {
+          const el = document.querySelector('#result .bodygraph .is-selected').getBoundingClientRect();
+          return { what: document.querySelector('#result .sheet-current').innerText, top: el.top, bottom: el.bottom, sheetTop: document.querySelector('#result .explorer-panel').getBoundingClientRect().top };
+        });
+        if (!r.what.includes(`閘門 ${g}`) || r.top < 0 || r.bottom > r.sheetTop) hidden.push(r);
+      }
+      check(`${tag} 從清單點按圖下半部的閘門：沒有被說明抽屜蓋住`, hidden.length === 0, JSON.stringify(hidden));
+      await p.locator('#result g.bg-center[aria-label^="根部中心"] .center-shape').tap();
       // 較慢的手機：另開一頁並放慢 CPU，首次點按時抽屜由收合變展開，選中的部位仍要露出
       const slow = await ctx.newPage();
       await slow.goto(BASE + '#/chart');
@@ -228,6 +260,12 @@ async function generate(page, { tap = false } = {}) {
     check(`${tag} 結果與表單一致時沒有過時提示`, (await p.locator('.stale-notice').count()) === 0);
     await p.fill('#birth-date', '1985-03-15');
     check(`${tag} 改動出生日期後：結果與匯出區都提示仍是舊結果`, (await p.locator('.stale-notice').isVisible()) && (await p.locator('.export-stale').isVisible()) && (await p.locator('.export-subject').innerText()).includes('1990-05-05'));
+    // 帶着未重新產生的改動離開再返回：還原的是舊結果，提示必須仍在，不可當成新資料的結果
+    await p.evaluate(() => (location.hash = '#/types'));
+    await p.waitForFunction(() => !document.querySelector('#birth-date'));
+    await p.goBack();
+    await p.waitForSelector('#report-h');
+    check(`${tag} 改動後離開再返回：保留改動，並仍提示是舊結果`, (await p.inputValue('#birth-date')) === '1985-03-15' && (await p.locator('.stale-notice').isVisible()) && (await p.locator('.export-stale').isVisible()) && (await p.locator('.export-subject').innerText()).includes('1990-05-05'));
     await p.fill('#birth-date', '1990-05-05');
     check(`${tag} 改回原來的日期後：過時提示消失`, (await p.locator('.stale-notice').count()) === 0 && (await p.locator('.export-stale').count()) === 0);
     await p.fill('#birth-date', '1985-03-15');
@@ -322,6 +360,13 @@ async function generate(page, { tap = false } = {}) {
     const labels = await d.locator('.ambiguous-options button').allInnerTexts();
     check(`${tag} 時刻出現兩次：選項寫明第一次與第二次`, labels.length === 2 && labels[0].includes('第一次') && labels[1].includes('第二次'), labels.join('|'));
     if (OUT) await d.screenshot({ path: `${OUT}/j-${mobile ? 'm' : 'd'}-ambiguous.png` });
+    await d.evaluate(() => (location.hash = '#/types'));
+    await d.waitForFunction(() => !document.querySelector('#birth-date'));
+    await d.goBack();
+    await d.waitForSelector('#birth-date');
+    check(`${tag} 時刻出現兩次：未選就離開再返回，保留表單而沒有任何結果`, (await d.inputValue('#birth-time')) === '01:30' && (await d.locator('#result').count()) === 0);
+    await d.click('#generate');
+    await d.waitForSelector('.ambiguous');
     await d.fill('#birth-time', '15:00');
     check(`${tag} 時刻出現兩次：改動時間後舊選項消失`, (await d.locator('.ambiguous').count()) === 0);
     await d.fill('#birth-time', '01:30');
@@ -338,6 +383,14 @@ async function generate(page, { tap = false } = {}) {
     await d.waitForSelector('#tl-day-h');
     const day = await d.locator('#result').innerText();
     check(`${tag} 只知道日期：不提及輸入時刻或時間誤差範圍`, !day.includes('輸入時刻') && !day.includes('在時間誤差範圍內'));
+
+    // 清除資料後，記憶體中的一份也要清空：離開再返回不可再出現出生資料或結果
+    await d.getByRole('button', { name: '清除這部裝置上的資料' }).click();
+    await d.evaluate(() => (location.hash = '#/types'));
+    await d.waitForFunction(() => !document.querySelector('#birth-date'));
+    await d.goBack();
+    await d.waitForSelector('#birth-date');
+    check(`${tag} 清除資料後離開再返回：沒有還原出生資料、結果或條款同意`, (await d.inputValue('#birth-date')) === '' && (await d.locator('#result').count()) === 0 && (await d.locator('#consent-terms').count()) === 1);
 
     // 找不到頁面：有標題與出路
     await d.goto(BASE + '#/nonexistent');
